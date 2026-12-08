@@ -1,0 +1,13 @@
+<Project>
+  <!--
+    Every package version for the repo, in one place. Project files list the packages they use
+    without a version.
+  -->
+  <PropertyGroup>
+    <ManagePackageVersionsCentrally>true</ManagePackageVersionsCentrally>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageVersion Include="NsDepCop" Version="<%= nsDepCop %>" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "isRoot": true,
+  "tools": {
+    "csharpier": {
+      "version": "<%= csharpier %>",
+      "commands": ["csharpier"],
+      "rollForward": false
+    }
+  }
+}
