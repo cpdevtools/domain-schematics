@@ -7,12 +7,14 @@ import { join, relative } from 'node:path';
 export interface GenerateFilesOptions {
   /** Replace files that already exist (default: refuse). */
   readonly overwrite?: boolean;
+  /** Leave files that already exist as they are and write only the missing ones. */
+  readonly skipExisting?: boolean;
 }
 
 /**
  * Copies a template folder into the tree at `target`, substituting `vars`: in paths, `__key__`
  * becomes `vars.key` and a `.template` suffix is dropped; in content, `<%= expr %>` and the rest of
- * the devkit's template syntax. Every file is a template.
+ * the devkit's template syntax. Every file is a template. Returns the paths it wrote.
  */
 export function generateFiles(
   tree: Tree,
@@ -27,6 +29,7 @@ export function generateFiles(
     const path = posix.join(target, applyPathTemplate(rel, vars));
     const content = template(readFileSync(file, 'utf-8'), { fileName: file })(vars);
     if (tree.exists(path)) {
+      if (options.skipExisting) continue;
       if (!options.overwrite) throw new SchematicsException(`${path} already exists.`);
       tree.overwrite(path, content);
     } else {

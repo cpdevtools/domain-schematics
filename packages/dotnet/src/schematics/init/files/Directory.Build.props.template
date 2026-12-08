@@ -1,0 +1,23 @@
+<Project>
+  <!--
+    In a pnpm workspace a project folder can hold a node_modules folder (a package's entry for a
+    workspace dependency); its files are not the project's. Set as DefaultItemExcludes rather than
+    a Compile Remove: this file is imported before the SDK builds its default item lists.
+  -->
+  <PropertyGroup>
+    <DefaultItemExcludes>$(DefaultItemExcludes);**/node_modules/**</DefaultItemExcludes>
+  </PropertyGroup>
+
+  <!-- Settings every project shares. Project files keep only what is theirs. -->
+  <PropertyGroup>
+    <TargetFramework><%= framework %></TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Warnings fail the build. That includes packages with a known vulnerability (NuGet audit,
+         NU1901-NU1904), checked for direct and transitive packages. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+</Project>
