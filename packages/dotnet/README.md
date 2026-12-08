@@ -57,6 +57,9 @@ The service project (`<root>.Api`) is not a layer; its own rules come with it.
 | `library [<Name>]` | A library project: `projects/<Project>/src/<Project>.csproj`, its `config.nsdepcop` and `package.json`. No name is the root library (`Acme.Orders`); `Integrations` is `Acme.Orders.Integrations`. `--packable false` for one that isn't published |
 | `domain <Name> --layers <Layer,...>` | A domain in the root library, or the one `--project Integrations` names: `src/<Name>/<Layer>/` for each layer named. Dotted names nest (`ProductTypes.Wire` is `src/ProductTypes/Wire/`). The layers are always named, never assumed |
 | `layer <Domain> <Layer>` | A layer in an existing domain (`--project` as for `domain`) |
+| `model <Domain> <Name>` | A record in the domain's Model layer: `<Domain>/Model/<Name>.cs` |
+| `service-class <Domain> <Name>` | A service in the Feature layer with `[RegisterScoped]`, so it is in `Add<Project>()`; `--lifetime transient` or `singleton` for the others |
+| `endpoint <Domain> <Name>` | `<Domain>/Api/<Name>Endpoints.cs`: `Map<Name>Endpoints()` on `IEndpointRouteBuilder` with its route group (`--route`, default `/<name-in-kebab-case>`) and tag. `--request` adds `Api/Requests/<Name>Request.cs` |
 
 What `init` writes:
 
@@ -88,6 +91,11 @@ A new layer holds a `.gitkeep` so git keeps the folder; the schematics that add 
 remove it. A domain exists once it has a layer folder, so a folder holding only nested domains
 (`ProductTypes/` with `Standard/` and `Wire/`) can still become one. New domains need no other
 change: the layer rules and the Injectio registrations cover them as they are.
+
+`model`, `service-class` and `endpoint` take `--project` like `domain`, and need the domain to
+exist. A missing layer is created only after asking; without a terminal to ask on they stop and
+name the `layer` command. They write files only: map the endpoints and call `Add<Project>()` where
+the service starts.
 
 The config:
 

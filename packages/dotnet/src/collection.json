@@ -20,6 +20,21 @@
       "description": "A layer in an existing domain.",
       "factory": "./schematics/layer/index#layer",
       "schema": "./schematics/layer/schema.json"
+    },
+    "model": {
+      "description": "A record in a domain's Model layer.",
+      "factory": "./schematics/model/index#model",
+      "schema": "./schematics/model/schema.json"
+    },
+    "service-class": {
+      "description": "A service in a domain's Feature layer, registered with an Injectio attribute.",
+      "factory": "./schematics/service-class/index#serviceClass",
+      "schema": "./schematics/service-class/schema.json"
+    },
+    "endpoint": {
+      "description": "Endpoints in a domain's Api layer: a route group and its Map<Name>Endpoints(); --request adds a request record.",
+      "factory": "./schematics/endpoint/index#endpoint",
+      "schema": "./schematics/endpoint/schema.json"
     }
   }
 }

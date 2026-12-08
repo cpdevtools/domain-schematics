@@ -77,3 +77,17 @@ export function createLayer(tree: Tree, dir: string, layer: Layer): string {
   if (!hasContent(tree, layerDir)) tree.create(`${layerDir}/${GITKEEP}`, '');
   return layerDir;
 }
+
+/** Removes a layer's `.gitkeep` once something else is in the folder. */
+export function dropGitkeep(tree: Tree, layerDir: string): void {
+  const keep = `${layerDir}/${GITKEEP}`;
+  const dir = tree.getDir(layerDir);
+  if (tree.exists(keep) && dir.subfiles.length + dir.subdirs.length > 1) tree.delete(keep);
+}
+
+/** A type name: PascalCase (`ProductService`). */
+export function assertTypeName(name: string): void {
+  if (!/^[A-Z][A-Za-z0-9_]*$/.test(name)) {
+    throw new SchematicsException(`"${name}" is not a type name: PascalCase, e.g. ProductService.`);
+  }
+}
