@@ -1,3 +1,4 @@
+export * from './cli';
 export * from './files';
 export * from './format';
 export * from './json';
