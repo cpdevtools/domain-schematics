@@ -10,6 +10,16 @@
       "description": "A library project in projects/<Project>/src: Injectio registrations, NsDepCop rules, its package.json.",
       "factory": "./schematics/library/index#library",
       "schema": "./schematics/library/schema.json"
+    },
+    "domain": {
+      "description": "A domain in a library: src/<Domain>/<Layer>/ for the layers named with --layers.",
+      "factory": "./schematics/domain/index#domain",
+      "schema": "./schematics/domain/schema.json"
+    },
+    "layer": {
+      "description": "A layer in an existing domain.",
+      "factory": "./schematics/layer/index#layer",
+      "schema": "./schematics/layer/schema.json"
     }
   }
 }
