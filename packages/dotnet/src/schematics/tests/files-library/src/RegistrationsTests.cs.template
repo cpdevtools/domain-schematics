@@ -1,0 +1,14 @@
+using <%= project %>.Support;
+
+namespace <%= project %>;
+
+/// <summary>Every registered service can be built from the other registrations.</summary>
+public class RegistrationsTests
+{
+    [Fact]
+    public async Task BuildServiceProvider_EveryRegistration_Resolves()
+    {
+        // ValidateOnBuild: the host's constructor throws when a registration cannot be built.
+        await using var host = new ServiceTestHost();
+    }
+}
