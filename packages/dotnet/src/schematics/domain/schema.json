@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/schema",
+  "$id": "CpdevtoolsDotnetDomain",
+  "title": "A domain in a library project",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The domain, PascalCase: Catalog, Pricing; dotted for a nested one: ProductTypes.Wire.",
+      "$default": { "$source": "argv", "index": 0 }
+    },
+    "layers": {
+      "type": "string",
+      "description": "The layers it starts with, comma-separated: Model, Data, Feature, Api, Provide (--layers Model,Data,Feature)."
+    },
+    "project": {
+      "type": "string",
+      "description": "The library under the root namespace (Integrations is Acme.Orders.Integrations). Default: the root library."
+    }
+  },
+  "required": ["name"]
+}

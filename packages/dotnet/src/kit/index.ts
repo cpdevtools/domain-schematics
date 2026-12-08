@@ -2,6 +2,7 @@
 export * from '@cpdevtools/schematics-kit';
 export * from './layers';
 export * from './pnpm-workspace';
+export * from './project';
 export * from './text';
 export * from './versions';
 export * from './workspace';

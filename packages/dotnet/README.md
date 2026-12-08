@@ -55,6 +55,8 @@ The service project (`<root>.Api`) is not a layer; its own rules come with it.
 | --------- | ------------ |
 | `init`    | The `dotnetDomains` config in the root `package.json`, and the workspace files below. A file that already exists is left as it is |
 | `library [<Name>]` | A library project: `projects/<Project>/src/<Project>.csproj`, its `config.nsdepcop` and `package.json`. No name is the root library (`Acme.Orders`); `Integrations` is `Acme.Orders.Integrations`. `--packable false` for one that isn't published |
+| `domain <Name> --layers <Layer,...>` | A domain in the root library, or the one `--project Integrations` names: `src/<Name>/<Layer>/` for each layer named. Dotted names nest (`ProductTypes.Wire` is `src/ProductTypes/Wire/`). The layers are always named, never assumed |
+| `layer <Domain> <Layer>` | A layer in an existing domain (`--project` as for `domain`) |
 
 What `init` writes:
 
@@ -82,6 +84,11 @@ What `library` writes:
 Injectio writes the project's registration method from the attributes on its classes:
 `[RegisterScoped]` on a class in `Acme.Orders` puts it in `services.AddAcmeOrders()`.
 
+A new layer holds a `.gitkeep` so git keeps the folder; the schematics that add classes to a layer
+remove it. A domain exists once it has a layer folder, so a folder holding only nested domains
+(`ProductTypes/` with `Standard/` and `Wire/`) can still become one. New domains need no other
+change: the layer rules and the Injectio registrations cover them as they are.
+
 The config:
 
 ```json
@@ -98,4 +105,5 @@ The package exports what the schematics are written with, on top of `@cpdevtools
 the workspace config (`workspace(tree)`), the layer table (`LAYERS`, `layerMayUse`,
 `layersDisallowed`), the NsDepCop patterns (`layerPattern`, `layerRules`) and `ensureLines` for
 line-list files, `ensurePackageVersion` for `Directory.Packages.props`, `ensureWorkspacePackages`
-for `pnpm-workspace.yaml`, and the project names (`projectName`, `projectDir`, `projectPackageName`).
+for `pnpm-workspace.yaml`, the project names (`projectName`, `projectDir`, `projectPackageName`) and the project and domain
+helpers (`projectContext`, `domainDir`, `layersOf`, `parseLayer`, `createLayer`).
