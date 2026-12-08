@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/schema",
+  "$id": "CpdevtoolsDotnetModel",
+  "title": "A record in a domain's Model layer",
+  "type": "object",
+  "properties": {
+    "domain": {
+      "type": "string",
+      "description": "The domain: Catalog, ProductTypes.Wire.",
+      "$default": { "$source": "argv", "index": 0 }
+    },
+    "name": {
+      "type": "string",
+      "description": "The record, PascalCase: Product.",
+      "$default": { "$source": "argv", "index": 1 }
+    },
+    "project": {
+      "type": "string",
+      "description": "The library under the root namespace (Integrations is Acme.Orders.Integrations). Default: the root library."
+    }
+  },
+  "required": ["domain", "name"]
+}

@@ -1,0 +1,32 @@
+{
+  "$schema": "http://json-schema.org/schema",
+  "$id": "CpdevtoolsDotnetEndpoint",
+  "title": "Endpoints in a domain's Api layer",
+  "type": "object",
+  "properties": {
+    "domain": {
+      "type": "string",
+      "description": "The domain: Catalog, ProductTypes.Wire.",
+      "$default": { "$source": "argv", "index": 0 }
+    },
+    "name": {
+      "type": "string",
+      "description": "What the endpoints serve, PascalCase: Product makes ProductEndpoints and MapProductEndpoints().",
+      "$default": { "$source": "argv", "index": 1 }
+    },
+    "project": {
+      "type": "string",
+      "description": "The library under the root namespace (Integrations is Acme.Orders.Integrations). Default: the root library."
+    },
+    "route": {
+      "type": "string",
+      "description": "The route group. Default: / and the kebab-case name (/product)."
+    },
+    "request": {
+      "type": "boolean",
+      "default": false,
+      "description": "Also write Requests/<Name>Request.cs, a record the endpoints bind with [AsParameters]."
+    }
+  },
+  "required": ["domain", "name"]
+}
