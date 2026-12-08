@@ -105,6 +105,9 @@ importers:
       '@cpdevtools/ts-dev-utilities':
         specifier: ^1.2.2
         version: 1.2.2
+      yaml:
+        specifier: ^2.9.1
+        version: 2.9.1
     devDependencies:
       '@eslint/js':
         specifier: ^9.18.0

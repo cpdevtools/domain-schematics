@@ -5,6 +5,11 @@
       "description": "Set up the workspace: the dotnetDomains config, Directory.Build.props, Directory.Packages.props, nuget.config, .editorconfig, CSharpier, the test runner and the NsDepCop layer rules.",
       "factory": "./schematics/init/index#init",
       "schema": "./schematics/init/schema.json"
+    },
+    "library": {
+      "description": "A library project in projects/<Project>/src: Injectio registrations, NsDepCop rules, its package.json.",
+      "factory": "./schematics/library/index#library",
+      "schema": "./schematics/library/schema.json"
     }
   }
 }
