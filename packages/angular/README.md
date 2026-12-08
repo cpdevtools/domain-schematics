@@ -1,16 +1,17 @@
-# @cpdevtools/schematics
+# @cpdevtools/angular-schematics
 
 Angular schematics that create and maintain **domain packages**: one pnpm package per domain, split
 into the layers `provide`, `feature`, `ui`, `data` and `model`, with module boundaries enforced by
 [Sheriff](https://github.com/softarc-consulting/sheriff). The package holds the collection
-(`ng g domain cart`), the kit it is built on (`@cpdevtools/schematics/kit`) and the helpers a
-workspace's `sheriff.config.ts` uses (`@cpdevtools/schematics/sheriff`).
+(`ng g domain cart`), the kit it is built on (`@cpdevtools/angular-schematics/kit`) and the helpers a
+workspace's `sheriff.config.ts` uses (`@cpdevtools/angular-schematics/sheriff`). It was
+`@cpdevtools/schematics` up to 0.1.1.
 
 ## Install
 
 ```sh
-pnpm add -D @cpdevtools/schematics
-pnpm exec domain-schematics init          # --scope @scope/ --prefix app, inferred when omitted
+pnpm add -D @cpdevtools/angular-schematics
+pnpm exec angular-schematics init          # --scope @scope/ --prefix app, inferred when omitted
 pnpm install                              # Sheriff and its ESLint plugin
 ```
 
@@ -18,7 +19,7 @@ pnpm install                              # Sheriff and its ESLint plugin
 `ng generate` refuses to run outside an Angular workspace, and a pnpm workspace with per-app
 `angular.json` files has none at the root: `init` writes a minimal one, registered under
 `cli.schematicCollections`, and from then on `ng g <schematic>` runs at the root. In a workspace
-that already has a root `angular.json`, `ng add @cpdevtools/schematics` does the same.
+that already has a root `angular.json`, `ng add @cpdevtools/angular-schematics` does the same.
 
 What `init` writes:
 
@@ -136,11 +137,11 @@ the scope and prefix from the packages and apps, and a `sheriff.config.ts` with 
 `featureModules`, `shared` and `uses` constants is edited in place, comments and all. What `init`
 adds is the root `angular.json`, the `domainPackages` block, the `generate.*` scripts and the editor
 settings; it leaves an existing `sheriff.config.ts` and `tools/eslint-sheriff.mjs` as they are.
-`ng update @cpdevtools/schematics` runs the same as a migration.
+`ng update @cpdevtools/angular-schematics` runs the same as a migration.
 
 ## The kit
 
-`@cpdevtools/schematics/kit` is what the schematics are written with, in the shape of Nx's devkit
+`@cpdevtools/angular-schematics/kit` is what the schematics are written with, in the shape of Nx's devkit
 over `@angular-devkit/schematics`, for a workspace's own schematics:
 
 | Function                                                                                                                  | What it does                                                                                                                |
@@ -157,13 +158,16 @@ over `@angular-devkit/schematics`, for a workspace's own schematics:
 | `layerMayImport`, `domainMayUse`, `usesCycle`, `assertUsesAllowed`                                                        | The layer and domain rules                                                                                                  |
 | `loadTsWorkspace`, `moduleOf`, `importSpecifier`, `normalizeImports`, `checkBoundaries`, `barrelExports`, `resolveImport` | The ts-morph side `move` is built on                                                                                        |
 
+The generic helpers in it (`names`, `generateFiles`, the JSON functions, `formatFiles`, `confirm`)
+come from [`@cpdevtools/schematics-kit`](../kit) and are re-exported here; the rest is Angular's.
+
 The kit builds on [ts-dev-utilities](https://github.com/cpdevtools/ts-dev-utilities) for JSON editing
 (`updateJsonText`) and the workspace patterns (`parseWorkspacePatterns`), and carries its own
 TypeScript through ts-morph, independent of the workspace's version.
 
 ## The Sheriff helpers
 
-`@cpdevtools/schematics/sheriff` is what the generated `sheriff.config.ts` imports:
+`@cpdevtools/angular-schematics/sheriff` is what the generated `sheriff.config.ts` imports:
 
 ```ts
 import {
@@ -172,7 +176,7 @@ import {
   featureSubModules,
   layerRules,
   rootRule,
-} from '@cpdevtools/schematics/sheriff';
+} from '@cpdevtools/angular-schematics/sheriff';
 
 const domains: Record<string, readonly string[]> = {
   cart: ['provide', 'feature', 'ui', 'data', 'model'],

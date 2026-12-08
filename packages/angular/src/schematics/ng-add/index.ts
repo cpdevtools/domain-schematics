@@ -44,7 +44,7 @@ export const GENERATORS = [
   'publishable',
 ];
 
-export const COLLECTION = '@cpdevtools/schematics';
+export const COLLECTION = '@cpdevtools/angular-schematics';
 
 export function ngAdd(options: NgAddOptions): Rule {
   return chain([

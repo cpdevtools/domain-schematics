@@ -1,5 +1,5 @@
 import type { Tree } from '@angular-devkit/schematics';
-import { readJsonIfExists, updateJson, upsertJson } from './json';
+import { readJsonIfExists, updateJson, upsertJson } from '@cpdevtools/schematics-kit';
 import {
   domainClosure,
   workspacePackages,

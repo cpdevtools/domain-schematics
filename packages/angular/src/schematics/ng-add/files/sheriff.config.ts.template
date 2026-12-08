@@ -5,7 +5,7 @@ import {
   featureSubModules,
   layerRules,
   rootRule,
-} from '@cpdevtools/schematics/sheriff';
+} from '@cpdevtools/angular-schematics/sheriff';
 
 /**
  * Module boundaries for the workspace (Sheriff): each domain package (<%= packages %>/<domain>/<layer>)
