@@ -1,0 +1,6 @@
+using Injectio.Attributes;
+
+namespace <%= namespace %>;
+
+[<%= attribute %>]
+public class <%= name %> { }

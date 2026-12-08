@@ -1,0 +1,21 @@
+{
+  "$schema": "http://json-schema.org/schema",
+  "$id": "CpdevtoolsDotnetInit",
+  "title": "Set up a .NET workspace for domain projects",
+  "type": "object",
+  "properties": {
+    "rootNamespace": {
+      "type": "string",
+      "description": "The namespace every project starts with, e.g. Acme.Orders. Inferred from the existing projects when omitted.",
+      "$default": { "$source": "argv", "index": 0 }
+    },
+    "projects": {
+      "type": "string",
+      "description": "The folder holding the projects. Default: projects."
+    },
+    "framework": {
+      "type": "string",
+      "description": "The target framework every project shares. Default: net11.0."
+    }
+  }
+}

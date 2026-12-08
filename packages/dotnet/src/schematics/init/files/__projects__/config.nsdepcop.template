@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Boundary rules, checked by NsDepCop at build time in every project that references the NsDepCop
+  package. A dependency that breaks one is NSDEPCOP01, an error where warnings are errors, so it
+  fails the build in the editor and in CI.
+
+  Each project has its own config.nsdepcop (InheritanceDepth) that inherits these rules and adds
+  its own.
+
+  Everything is allowed, then the Disallowed rules take dependencies away; a Disallowed rule always
+  wins over an Allowed one.
+
+  A layer is a namespace segment after at least one domain segment, at any depth: Catalog.Model and
+  ProductTypes.Wire.Model are both the Model layer. Each layer may use itself and:
+
+    Model     nothing
+    Data      Model
+    Feature   Data, Model
+    Api       Feature, Model
+    Provide   everything
+
+  The patterns are regular expressions because NsDepCop's `*` also matches no levels, so
+  `<%= rootNamespace %>.*.Api.*` would take in the service's own <%= rootNamespace %>.<%= serviceSegment %>.*
+  namespaces, which have their own rules.
+-->
+<NsDepCopConfig ChildCanDependOnParentImplicitly="true">
+  <Allowed From="*" To="*" />
+<% for (const rule of rules) { %>
+  <%= rule %><% } %>
+</NsDepCopConfig>

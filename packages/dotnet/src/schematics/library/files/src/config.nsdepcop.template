@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The rules are in <%= projects %>/config.nsdepcop. Rules for this project alone go here. -->
+<NsDepCopConfig InheritanceDepth="2" />

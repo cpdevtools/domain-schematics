@@ -1,0 +1,50 @@
+{
+  "$schema": "../node_modules/@angular-devkit/schematics/collection-schema.json",
+  "schematics": {
+    "init": {
+      "description": "Set up the workspace: the dotnetDomains config, Directory.Build.props, Directory.Packages.props, nuget.config, .editorconfig, CSharpier, the test runner and the NsDepCop layer rules.",
+      "factory": "./schematics/init/index#init",
+      "schema": "./schematics/init/schema.json"
+    },
+    "library": {
+      "description": "A library project in projects/<Project>/src: Injectio registrations, NsDepCop rules, its package.json.",
+      "factory": "./schematics/library/index#library",
+      "schema": "./schematics/library/schema.json"
+    },
+    "domain": {
+      "description": "A domain in a library: src/<Domain>/<Layer>/ for the layers named with --layers.",
+      "factory": "./schematics/domain/index#domain",
+      "schema": "./schematics/domain/schema.json"
+    },
+    "layer": {
+      "description": "A layer in an existing domain.",
+      "factory": "./schematics/layer/index#layer",
+      "schema": "./schematics/layer/schema.json"
+    },
+    "model": {
+      "description": "A record in a domain's Model layer.",
+      "factory": "./schematics/model/index#model",
+      "schema": "./schematics/model/schema.json"
+    },
+    "service-class": {
+      "description": "A service in a domain's Feature layer, registered with an Injectio attribute.",
+      "factory": "./schematics/service-class/index#serviceClass",
+      "schema": "./schematics/service-class/schema.json"
+    },
+    "endpoint": {
+      "description": "Endpoints in a domain's Api layer: a route group and its Map<Name>Endpoints(); --request adds a request record.",
+      "factory": "./schematics/endpoint/index#endpoint",
+      "schema": "./schematics/endpoint/schema.json"
+    },
+    "service": {
+      "description": "The service project, <Root>.Api: Program.cs, the OpenAPI document, the root library's services, NsDepCop rules keeping it off the Data layers.",
+      "factory": "./schematics/service/index#service",
+      "schema": "./schematics/service/schema.json"
+    },
+    "tests": {
+      "description": "The tests project, <Root>.Tests: xUnit v3 on Microsoft Testing Platform, referencing every project, with test hosts for the libraries' services and the service.",
+      "factory": "./schematics/tests/index#tests",
+      "schema": "./schematics/tests/schema.json"
+    }
+  }
+}

@@ -1,0 +1,27 @@
+var builder = WebApplication.CreateBuilder(args);
+
+// Check every registration when the app is built, in every environment (ASP.NET Core only does
+// this in Development): a missing dependency or a scoped service taken by a singleton stops the
+// service from starting instead of failing the first request that needs it.
+builder.Host.UseDefaultServiceProvider(options =>
+{
+    options.ValidateOnBuild = true;
+    options.ValidateScopes = true;
+});
+
+// The OpenAPI document, at /openapi/v1.json. XML doc comments become its descriptions.
+builder.Services.AddOpenApi();
+
+// Request validation (DataAnnotations and IValidatableObject on the endpoint parameters). The
+// source generator only covers endpoints in the project that makes this call.
+builder.Services.AddValidation();
+<% if (library) { %>
+// The library's services: every class marked [RegisterScoped] etc. Injectio writes this method
+// at build time.
+builder.Services.<%= registrationMethod %>();
+<% } %>
+var app = builder.Build();
+
+app.MapOpenApi();
+
+app.Run();

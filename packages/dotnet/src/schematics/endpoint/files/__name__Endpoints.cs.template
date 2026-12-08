@@ -1,0 +1,16 @@
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Routing;
+
+namespace <%= namespace %>;
+
+public static class <%= name %>Endpoints
+{
+    /// <summary>Maps <c><%= route %></c>.</summary>
+    public static IEndpointRouteBuilder Map<%= name %>Endpoints(this IEndpointRouteBuilder endpoints)
+    {
+        var group = endpoints.MapGroup("<%= route %>").WithTags("<%= tag %>");
+
+        return endpoints;
+    }
+}

@@ -1,17 +1,23 @@
 # domain-schematics
 
-Angular schematics that create and maintain **domain packages**: one pnpm package per domain, split
-into the layers `provide`, `feature`, `ui`, `data` and `model`, with module boundaries enforced by
-[Sheriff](https://github.com/softarc-consulting/sheriff).
+Schematics that create and maintain **domain-structured code**: code split by domain, each domain
+split into the same layers, with the boundaries between them checked.
 
-| Package                                         | What it is                                                                                                                                                   |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`@cpdevtools/schematics`](packages/schematics) | The collection (`ng g domain cart`), the kit it is built on (`@cpdevtools/schematics/kit`) and the Sheriff config helpers (`@cpdevtools/schematics/sheriff`) |
+| Package                                              | What it is                                                                                                                                                                                                                    |
+| ---------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`@cpdevtools/angular-schematics`](packages/angular) | Angular domain packages: one pnpm package per domain, layered `provide`, `feature`, `ui`, `data`, `model`, with [Sheriff](https://github.com/softarc-consulting/sheriff) boundaries. Was `@cpdevtools/schematics` up to 0.1.1 |
+| [`@cpdevtools/dotnet-schematics`](packages/dotnet)   | .NET services split by domain, each domain layered `Model`, `Data`, `Feature`, `Api`, `Provide`, with [NsDepCop](https://github.com/realvizu/NsDepCop) boundaries                                                             |
+| [`@cpdevtools/schematics-kit`](packages/kit)         | What the collections are written with: file templates, JSON edits, names, formatting and prompts                                                                                                                              |
 
 ```sh
-pnpm add -D @cpdevtools/schematics
-pnpm exec domain-schematics init
+# Angular
+pnpm add -D @cpdevtools/angular-schematics
+pnpm exec angular-schematics init
 ng g domain cart
+
+# .NET
+pnpm add -D @cpdevtools/dotnet-schematics
+pnpm exec dotnet-schematics init Acme.Orders
 ```
 
 Releases run through [git-flow](https://github.com/cpdevtools/git-flow). `pnpm build`, `pnpm test`,
