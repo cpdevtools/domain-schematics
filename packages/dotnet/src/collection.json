@@ -35,6 +35,11 @@
       "description": "Endpoints in a domain's Api layer: a route group and its Map<Name>Endpoints(); --request adds a request record.",
       "factory": "./schematics/endpoint/index#endpoint",
       "schema": "./schematics/endpoint/schema.json"
+    },
+    "service": {
+      "description": "The service project, <Root>.Api: Program.cs, the OpenAPI document, the root library's services, NsDepCop rules keeping it off the Data layers.",
+      "factory": "./schematics/service/index#service",
+      "schema": "./schematics/service/schema.json"
     }
   }
 }
