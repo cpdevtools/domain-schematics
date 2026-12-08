@@ -6,7 +6,7 @@ import { firstValueFrom } from 'rxjs';
 import { ngAdd } from '../schematics/ng-add';
 
 const runner = new SchematicTestRunner(
-  '@cpdevtools/schematics',
+  '@cpdevtools/angular-schematics',
   join(__dirname, '../collection.json'),
 );
 

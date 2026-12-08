@@ -2,7 +2,7 @@
   "name": "@cpdevtools/domain-schematics-workspace",
   "version": "0.0.0-MAIN",
   "private": true,
-  "description": "Angular schematics for domain packages — workspace root",
+  "description": "Schematics for domain-structured code — workspace root",
   "scripts": {
     "build": "devutil run build",
     "check": "wireit",

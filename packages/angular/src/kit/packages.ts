@@ -1,6 +1,6 @@
 import type { Tree } from '@angular-devkit/schematics';
 import { parseWorkspacePatterns } from '@cpdevtools/ts-dev-utilities/project';
-import { readJsonIfExists } from './json';
+import { readJsonIfExists } from '@cpdevtools/schematics-kit';
 import { ENTRY_POINTS, isEntryPoint, type EntryPoint } from './rules';
 import { nameOfPackage, type DomainPackagesConfig } from './workspace';
 

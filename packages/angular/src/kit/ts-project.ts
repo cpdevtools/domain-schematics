@@ -10,7 +10,7 @@ import {
   SyntaxKind,
   ts,
 } from 'ts-morph';
-import { readJsonIfExists } from './json';
+import { readJsonIfExists } from '@cpdevtools/schematics-kit';
 import { packageOfPath, type PackageJson, type WorkspacePackage } from './packages';
 import {
   domainMayUse,

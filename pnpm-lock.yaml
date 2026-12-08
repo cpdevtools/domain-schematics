@@ -45,7 +45,7 @@ importers:
         specifier: ^0.14.13
         version: 0.14.13
 
-  packages/schematics:
+  packages/angular:
     dependencies:
       '@angular-devkit/core':
         specifier: ^22.1.0
@@ -53,6 +53,9 @@ importers:
       '@angular-devkit/schematics':
         specifier: ^22.1.0
         version: 22.2.5(chokidar@3.6.0)
+      '@cpdevtools/schematics-kit':
+        specifier: workspace:*
+        version: link:../kit
       '@cpdevtools/ts-dev-utilities':
         specifier: ^1.2.2
         version: 1.2.2
@@ -87,6 +90,37 @@ importers:
       vitest:
         specifier: ^4.0.8
         version: 4.1.12(@types/node@24.19.2)(vite@8.3.5(@types/node@24.19.2)(yaml@2.9.1))
+
+  packages/kit:
+    dependencies:
+      '@angular-devkit/core':
+        specifier: ^22.1.0
+        version: 22.2.5(chokidar@3.6.0)
+      '@angular-devkit/schematics':
+        specifier: ^22.1.0
+        version: 22.2.5(chokidar@3.6.0)
+      '@cpdevtools/ts-dev-utilities':
+        specifier: ^1.2.2
+        version: 1.2.2
+    devDependencies:
+      '@eslint/js':
+        specifier: ^9.18.0
+        version: 9.39.5
+      '@types/node':
+        specifier: ^24.0.0
+        version: 24.19.2
+      eslint:
+        specifier: ^9.18.0
+        version: 9.39.5
+      prettier:
+        specifier: ^3.8.1
+        version: 3.9.10
+      typescript:
+        specifier: ^6.0.2
+        version: 6.0.3
+      typescript-eslint:
+        specifier: ^8.69.0
+        version: 8.72.1(eslint@9.39.5)(typescript@6.0.3)
 
 packages:
 

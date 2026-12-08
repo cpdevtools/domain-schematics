@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `domain-schematics init [--scope <scope>] [--prefix <prefix>] [--apps <dir>] [--packages <dir>] [--libs <dir>] [--dry-run]`
+ * `angular-schematics init [--scope <scope>] [--prefix <prefix>] [--apps <dir>] [--packages <dir>] [--libs <dir>] [--dry-run]`
  *
  * Runs the collection's `ng-add` in the current folder, for a workspace that has no root
  * `angular.json` yet (`ng generate` refuses to run outside one; `ng-add` writes it). Afterwards
@@ -24,7 +24,7 @@ for (let i = 1; i < args.length; i++) {
 
 if (command !== 'init') {
   console.error(
-    'Usage: domain-schematics init [--scope <scope>] [--prefix <prefix>] [--apps <dir>] [--packages <dir>] [--libs <dir>] [--dry-run]',
+    'Usage: angular-schematics init [--scope <scope>] [--prefix <prefix>] [--apps <dir>] [--packages <dir>] [--libs <dir>] [--dry-run]',
   );
   process.exit(command === undefined || command === '--help' ? 0 : 1);
 }

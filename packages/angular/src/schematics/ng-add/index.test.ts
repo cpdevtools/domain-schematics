@@ -17,7 +17,7 @@ describe('ng add', () => {
     expect(root.scripts['check.boundaries']).toBe('sheriff verify web');
     expect(root.devDependencies['@softarc/sheriff-core']).toBe('^0.20.0');
     expect(readJsonFile(tree, 'angular.json').cli.schematicCollections).toEqual([
-      '@cpdevtools/schematics',
+      '@cpdevtools/angular-schematics',
     ]);
     expect(
       readJsonFile(tree, '.vscode/settings.json')['typescript.preferences.importModuleSpecifier'],

@@ -1,5 +1,5 @@
 import { SchematicsException, type Tree } from '@angular-devkit/schematics';
-import { readJson } from './json';
+import { readJson } from '@cpdevtools/schematics-kit';
 
 /** The `domainPackages` block of the root `package.json`, written by `ng add`. */
 export interface DomainPackagesConfig {
@@ -45,7 +45,7 @@ export function workspace(tree: Tree): Workspace {
   const config = rootPackageJson[CONFIG_KEY] as Partial<DomainPackagesConfig> | undefined;
   if (!config?.scope) {
     throw new SchematicsException(
-      `No "${CONFIG_KEY}" config in the root package.json. Run \`ng add @cpdevtools/schematics\` first.`,
+      `No "${CONFIG_KEY}" config in the root package.json. Run \`ng add @cpdevtools/angular-schematics\` first.`,
     );
   }
   return {

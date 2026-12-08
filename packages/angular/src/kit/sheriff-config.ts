@@ -290,7 +290,7 @@ export class SheriffConfigEditor {
 export function openSheriffConfig(tree: Tree, ws: DomainPackagesConfig): SheriffConfigEditor {
   if (!tree.exists(ws.sheriffConfig)) {
     throw new SchematicsException(
-      `${ws.sheriffConfig} does not exist. Run \`ng add @cpdevtools/schematics\` first.`,
+      `${ws.sheriffConfig} does not exist. Run \`ng add @cpdevtools/angular-schematics\` first.`,
     );
   }
   return new SheriffConfigEditor(ws.sheriffConfig, tree.readText(ws.sheriffConfig));
