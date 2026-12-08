@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The service: its endpoints (<%= project %>.*) and Program.cs (top-level statements, so the global
+  namespace, written "."). On top of <%= projects %>/config.nsdepcop: it uses the libraries' Feature,
+  Model, Api and Provide layers, and no Data layer.
+-->
+<NsDepCopConfig InheritanceDepth="2">
+  <Disallowed From="<%= project %>.*" To="<%= dataPattern %>" />
+  <Disallowed From="." To="<%= dataPattern %>" />
+</NsDepCopConfig>

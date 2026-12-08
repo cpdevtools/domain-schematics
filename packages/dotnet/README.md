@@ -47,7 +47,8 @@ Each layer may use itself and:
 | Api     | Feature, Model             |
 | Provide | Api, Feature, Data, Model  |
 
-The service project (`<root>.Api`) is not a layer; its own rules come with it.
+The service project (`<root>.Api`) is not a layer: it may use Feature, Model, Api and Provide,
+and no Data layer.
 
 ## Schematics
 
@@ -60,6 +61,7 @@ The service project (`<root>.Api`) is not a layer; its own rules come with it.
 | `model <Domain> <Name>` | A record in the domain's Model layer: `<Domain>/Model/<Name>.cs` |
 | `service-class <Domain> <Name>` | A service in the Feature layer with `[RegisterScoped]`, so it is in `Add<Project>()`; `--lifetime transient` or `singleton` for the others |
 | `endpoint <Domain> <Name>` | `<Domain>/Api/<Name>Endpoints.cs`: `Map<Name>Endpoints()` on `IEndpointRouteBuilder` with its route group (`--route`, default `/<name-in-kebab-case>`) and tag. `--request` adds `Api/Requests/<Name>Request.cs` |
+| `service` | The service, `projects/<Root>.Api/src/<Root>.Api.csproj`: see below |
 
 What `init` writes:
 
@@ -96,6 +98,17 @@ change: the layer rules and the Injectio registrations cover them as they are.
 exist. A missing layer is created only after asking; without a terminal to ask on they stop and
 name the `layer` command. They write files only: map the endpoints and call `Add<Project>()` where
 the service starts.
+
+What `service` writes:
+
+| File                          | What                                                                                                                                                                                              |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/<Root>.Api.csproj`       | Web SDK, not packable, XML docs, `Microsoft.AspNetCore.OpenApi`, NsDepCop, and the root library when there is one                                                                                  |
+| `src/Program.cs`              | Registrations checked at startup in every environment (`ValidateOnBuild`, `ValidateScopes`), the OpenAPI document at `/openapi/v1.json`, request validation, and the root library's `Add<Root>()` |
+| `src/config.nsdepcop`         | Its endpoints (`<Root>.Api.*`) and `Program.cs` (the global namespace) may not use a Data layer                                                                                                   |
+| `src/appsettings.json`        | Logging levels and allowed hosts                                                                                                                                                                  |
+| `package.json`                | `build`, `start`, `format`, `fix` and `github.actions.build`                                                                                                                                      |
+| `Directory.Packages.props`    | `Microsoft.AspNetCore.OpenApi` for the workspace's framework (10.x for `net10.0`, 11.x for `net11.0`) and NsDepCop, when missing                                                                    |
 
 The config:
 

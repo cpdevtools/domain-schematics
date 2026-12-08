@@ -1,0 +1,7 @@
+{
+  "$schema": "http://json-schema.org/schema",
+  "$id": "CpdevtoolsDotnetService",
+  "title": "The service project",
+  "type": "object",
+  "properties": {}
+}
