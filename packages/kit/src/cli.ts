@@ -1,17 +1,19 @@
 import { logging, schema } from '@angular-devkit/core';
 import { NodeWorkflow } from '@angular-devkit/schematics/tools';
-import { readFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 
-interface CollectionJson {
-  schematics: Record<string, { description: string; hidden?: boolean }>;
-}
-
+/** The usage text: the collection's schematics, with those of the collections it extends. */
 function usage(name: string, collectionPath: string): string {
-  const collection = JSON.parse(readFileSync(collectionPath, 'utf-8')) as CollectionJson;
-  const lines = Object.entries(collection.schematics)
-    .filter(([, s]) => !s.hidden)
-    .map(([schematic, s]) => `  ${schematic.padEnd(14)} ${s.description}`);
+  const workflow = new NodeWorkflow(process.cwd(), {
+    resolvePaths: [process.cwd(), dirname(collectionPath)],
+  });
+  const collection = workflow.engine.createCollection(collectionPath);
+  const lines = collection
+    .listSchematicNames()
+    .map((schematic) => {
+      const { description } = collection.createSchematic(schematic).description;
+      return `  ${schematic.padEnd(14)} ${description}`;
+    });
   return [
     `Usage: ${name} <schematic> [<arg>...] [--<option> <value>...] [--dry-run]`,
     '',
