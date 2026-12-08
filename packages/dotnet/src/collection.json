@@ -40,6 +40,11 @@
       "description": "The service project, <Root>.Api: Program.cs, the OpenAPI document, the root library's services, NsDepCop rules keeping it off the Data layers.",
       "factory": "./schematics/service/index#service",
       "schema": "./schematics/service/schema.json"
+    },
+    "tests": {
+      "description": "The tests project, <Root>.Tests: xUnit v3 on Microsoft Testing Platform, referencing every project, with test hosts for the libraries' services and the service.",
+      "factory": "./schematics/tests/index#tests",
+      "schema": "./schematics/tests/schema.json"
     }
   }
 }

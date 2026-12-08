@@ -62,6 +62,7 @@ and no Data layer.
 | `service-class <Domain> <Name>` | A service in the Feature layer with `[RegisterScoped]`, so it is in `Add<Project>()`; `--lifetime transient` or `singleton` for the others |
 | `endpoint <Domain> <Name>` | `<Domain>/Api/<Name>Endpoints.cs`: `Map<Name>Endpoints()` on `IEndpointRouteBuilder` with its route group (`--route`, default `/<name-in-kebab-case>`) and tag. `--request` adds `Api/Requests/<Name>Request.cs` |
 | `service` | The service, `projects/<Root>.Api/src/<Root>.Api.csproj`: see below |
+| `tests` | The tests project, `projects/<Root>.Tests/src/<Root>.Tests.csproj`: see below |
 
 What `init` writes:
 
@@ -109,6 +110,21 @@ What `service` writes:
 | `src/appsettings.json`        | Logging levels and allowed hosts                                                                                                                                                                  |
 | `package.json`                | `build`, `start`, `format`, `fix` and `github.actions.build`                                                                                                                                      |
 | `Directory.Packages.props`    | `Microsoft.AspNetCore.OpenApi` for the workspace's framework (10.x for `net10.0`, 11.x for `net11.0`) and NsDepCop, when missing                                                                    |
+
+What `tests` writes:
+
+| File | What |
+| ---- | ---- |
+| `src/<Root>.Tests.csproj` | xUnit v3, run by Microsoft.Testing.Platform (`global.json`); a reference to every project in `projects/`, and `Microsoft.AspNetCore.Mvc.Testing` when there is a service |
+| `src/Support/ServiceTestHost.cs` | With libraries: their `Add<Project>()` registrations on a service provider that checks them when it is built; `Get<T>()` resolves from one scope, as in a request |
+| `src/RegistrationsTests.cs` | With libraries: fails when a registered service cannot be built from the other registrations |
+| `src/Support/ApiTestHost.cs` | With the service: the service's own `Program`, in memory, in the Production environment |
+| `src/OpenApiDocumentTests.cs` | With the service: it starts and serves `/openapi/v1.json` |
+| `package.json` | `build`, `test`, `format`, `fix`, `github.actions.build` and `github.actions.test`; the projects' packages as `workspace:*` dependencies |
+| `Directory.Packages.props` | xunit.v3, and `Microsoft.AspNetCore.Mvc.Testing` for the workspace's framework, when missing |
+
+Run it after the projects it tests: projects created later are not added to it. With no projects it
+has no tests, and `dotnet test` fails (exit code 8) until it has one.
 
 The config:
 

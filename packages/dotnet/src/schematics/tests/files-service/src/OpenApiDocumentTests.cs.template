@@ -1,0 +1,18 @@
+using System.Net;
+using <%= project %>.Support;
+
+namespace <%= project %>;
+
+/// <summary>The service starts and serves its OpenAPI document.</summary>
+public class OpenApiDocumentTests
+{
+    [Fact]
+    public async Task GetOpenApiDocument_ServiceStarts_ReturnsOk()
+    {
+        await using var host = new ApiTestHost();
+
+        var response = await host.CreateClient().GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+}

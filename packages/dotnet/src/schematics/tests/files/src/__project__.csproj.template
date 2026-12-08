@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace><%= project %></RootNamespace>
+    <IsPackable>false</IsPackable>
+    <!-- An xUnit v3 test project is a program: Microsoft Testing Platform (global.json) runs it. -->
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" /><% if (service) { %>
+    <!-- Runs the service in memory (Support/ApiTestHost.cs). -->
+    <PackageReference Include="Microsoft.AspNetCore.Mvc.Testing" /><% } %>
+  </ItemGroup>
+
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup><% if (references.length > 0) { %>
+
+  <ItemGroup><% for (const reference of references) { %>
+    <ProjectReference Include="..\..\<%= reference %>\src\<%= reference %>.csproj" /><% } %>
+  </ItemGroup><% } %>
+</Project>

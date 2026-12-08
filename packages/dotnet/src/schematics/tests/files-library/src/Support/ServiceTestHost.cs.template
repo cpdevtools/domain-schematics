@@ -1,0 +1,40 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace <%= project %>.Support;
+
+/// <summary>
+/// The libraries' services, with every registration checked when the provider is built. Resolve
+/// the service under test with <see cref="Get{T}"/>. Replace what a test must not reach (a
+/// database, an outside API) in the constructor, after the registrations.
+/// </summary>
+public sealed class ServiceTestHost : IAsyncDisposable
+{
+    private readonly ServiceProvider _provider;
+    private AsyncServiceScope? _scope;
+
+    public ServiceTestHost()
+    {
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSingleton<IConfiguration>(new ConfigurationBuilder().Build());
+<% for (const method of registrationMethods) { %>        services.<%= method %>();
+<% } %>        _provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateOnBuild = true, ValidateScopes = true });
+    }
+
+    /// <summary>
+    /// The service from the host's one scope, as in a request: services resolved by one test share
+    /// their scoped dependencies.
+    /// </summary>
+    public T Get<T>()
+        where T : notnull => (_scope ??= _provider.CreateAsyncScope()).ServiceProvider.GetRequiredService<T>();
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_scope is { } scope)
+        {
+            await scope.DisposeAsync();
+        }
+        await _provider.DisposeAsync();
+    }
+}

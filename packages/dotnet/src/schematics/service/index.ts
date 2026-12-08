@@ -6,7 +6,7 @@ import {
   type Tree,
 } from '@angular-devkit/schematics';
 import {
-  ASPNETCORE_OPENAPI,
+  ASPNETCORE,
   SERVICE_SEGMENT,
   VERSIONS,
   ensurePackageVersion,
@@ -35,10 +35,10 @@ export function service(): Rule {
       if (tree.exists(`${dir}/src/${project}.csproj`)) {
         throw new SchematicsException(`${dir}/src/${project}.csproj already exists.`);
       }
-      const openApiVersion = ASPNETCORE_OPENAPI[config.framework];
+      const openApiVersion = ASPNETCORE[config.framework];
       if (!openApiVersion) {
         throw new SchematicsException(
-          `No Microsoft.AspNetCore.OpenApi version known for ${config.framework} (known: ${Object.keys(ASPNETCORE_OPENAPI).join(', ')}).`,
+          `No Microsoft.AspNetCore.OpenApi version known for ${config.framework} (known: ${Object.keys(ASPNETCORE).join(', ')}).`,
         );
       }
       const library = tree.exists(

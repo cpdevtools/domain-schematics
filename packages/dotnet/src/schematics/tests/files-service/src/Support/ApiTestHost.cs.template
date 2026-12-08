@@ -1,0 +1,22 @@
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+
+namespace <%= project %>.Support;
+
+/// <summary>
+/// The service as it runs (its own <c>Program</c>), in memory. <c>CreateClient()</c> sends
+/// requests to it.
+/// </summary>
+public sealed class ApiTestHost : WebApplicationFactory<Program>
+{
+    protected override void ConfigureWebHost(IWebHostBuilder builder)
+    {
+        // The production configuration, as deployed, not the Development settings.
+        builder.UseEnvironment("Production");
+        builder.ConfigureTestServices(services =>
+        {
+            // Replace what a test must not reach (a database, an outside API) here.
+        });
+    }
+}
