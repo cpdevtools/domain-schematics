@@ -57,3 +57,31 @@ export function commonNamespace(names: readonly string[]): string | undefined {
   }
   return common.length > 0 ? common.join('.') : undefined;
 }
+
+/** The tests project's segment under the root namespace. */
+export const TESTS_SEGMENT = 'Tests';
+
+/** A project's name: the root namespace, or the root namespace and `name` (`Acme.Orders.Integrations`). */
+export function projectName(config: DotnetDomainsConfig, name?: string): string {
+  return name ? `${config.rootNamespace}.${name}` : config.rootNamespace;
+}
+
+/** `projects/<Project>` */
+export function projectDir(config: DotnetDomainsConfig, project: string): string {
+  return `${config.projects}/${project}`;
+}
+
+/**
+ * A project's pnpm package name: the root package's scope and the project name without its first
+ * segment, kebab-cased (`@acme/orders-integrations` for `Acme.Orders.Integrations` in `@acme/…`).
+ */
+export function projectPackageName(rootPackageName: string | undefined, project: string): string {
+  const scope = /^(@[^/]+\/)/.exec(rootPackageName ?? '')?.[1] ?? '';
+  const segments = project.split('.');
+  const rest = segments.length > 1 ? segments.slice(1) : segments;
+  const kebab = rest
+    .map((s) => s.replace(/([a-z0-9])([A-Z])/g, '$1-$2').replace(/([A-Z])([A-Z][a-z])/g, '$1-$2'))
+    .join('-')
+    .toLowerCase();
+  return `${scope}${kebab}`;
+}

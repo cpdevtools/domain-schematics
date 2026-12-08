@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <RootNamespace><%= project %></RootNamespace><% if (packable) { %>
+    <PackageId><%= project %></PackageId><% } else { %>
+    <IsPackable>false</IsPackable><% } %>
+    <!-- XML doc comments become descriptions in the OpenAPI document. Not every public member
+         needs one. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <!-- Endpoints (the Api layer) and registrations use ASP.NET Core. -->
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="<%= testsProject %>" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Writes <%= registrationMethod %>() from the [RegisterScoped] etc. attributes on the classes. Build-time only. -->
+    <PackageReference Include="Injectio" PrivateAssets="all" />
+    <!-- Boundary rules (config.nsdepcop): a dependency that breaks one fails the build. -->
+    <PackageReference Include="NsDepCop" PrivateAssets="all" />
+  </ItemGroup>
+</Project>

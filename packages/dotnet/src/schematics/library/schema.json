@@ -1,0 +1,18 @@
+{
+  "$schema": "http://json-schema.org/schema",
+  "$id": "CpdevtoolsDotnetLibrary",
+  "title": "A library project",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "The project's name under the root namespace (Integrations makes Acme.Orders.Integrations). Omit it for the root library, Acme.Orders.",
+      "$default": { "$source": "argv", "index": 0 }
+    },
+    "packable": {
+      "type": "boolean",
+      "default": true,
+      "description": "Whether the library is published as a NuGet package. --packable false for one only the workspace uses."
+    }
+  }
+}

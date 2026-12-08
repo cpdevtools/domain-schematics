@@ -54,6 +54,7 @@ The service project (`<root>.Api`) is not a layer; its own rules come with it.
 | Schematic | What it does |
 | --------- | ------------ |
 | `init`    | The `dotnetDomains` config in the root `package.json`, and the workspace files below. A file that already exists is left as it is |
+| `library [<Name>]` | A library project: `projects/<Project>/src/<Project>.csproj`, its `config.nsdepcop` and `package.json`. No name is the root library (`Acme.Orders`); `Integrations` is `Acme.Orders.Integrations`. `--packable false` for one that isn't published |
 
 What `init` writes:
 
@@ -67,6 +68,19 @@ What `init` writes:
 | `global.json`               | Microsoft.Testing.Platform as the test runner (xunit v3)                                                                   |
 | `projects/config.nsdepcop`  | The layer table as NsDepCop rules for every domain under the root namespace                                                |
 | `.gitignore`                | `[Bb]in/` and `[Oo]bj/`, when missing                                                                                      |
+
+What `library` writes:
+
+| File                                    | What                                                                                                                                                                  |
+| --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `projects/<Project>/src/<Project>.csproj` | Root namespace, package id (or `IsPackable` false), XML docs, ASP.NET Core, `InternalsVisibleTo` the tests project, Injectio and NsDepCop as build-time references |
+| `projects/<Project>/src/config.nsdepcop`  | Inherits `projects/config.nsdepcop`; rules for the project alone go here                                                                                            |
+| `projects/<Project>/package.json`         | `build`, `format`, `fix` and `github.actions.build`. Named from the root package's scope and the project without its first segment: `@acme/orders-integrations`    |
+| `Directory.Packages.props`                | Injectio and NsDepCop versions, when missing                                                                                                                        |
+| `pnpm-workspace.yaml`                     | `projects/*`, when missing                                                                                                                                          |
+
+Injectio writes the project's registration method from the attributes on its classes:
+`[RegisterScoped]` on a class in `Acme.Orders` puts it in `services.AddAcmeOrders()`.
 
 The config:
 
@@ -83,4 +97,5 @@ The config:
 The package exports what the schematics are written with, on top of `@cpdevtools/schematics-kit`:
 the workspace config (`workspace(tree)`), the layer table (`LAYERS`, `layerMayUse`,
 `layersDisallowed`), the NsDepCop patterns (`layerPattern`, `layerRules`) and `ensureLines` for
-line-list files.
+line-list files, `ensurePackageVersion` for `Directory.Packages.props`, `ensureWorkspacePackages`
+for `pnpm-workspace.yaml`, and the project names (`projectName`, `projectDir`, `projectPackageName`).
