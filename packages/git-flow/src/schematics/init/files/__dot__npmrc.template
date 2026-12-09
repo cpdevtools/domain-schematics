@@ -1,0 +1,9 @@
+# Scope → registry mapping only.
+#
+# Do NOT put `//npm.pkg.github.com/:_authToken=${GITHUB_TOKEN}` here: pnpm 11
+# ignores auth settings that come from a project-level .npmrc (it is committed,
+# so an attacker-controlled registry entry could leak the token). Provide the
+# credential from a trusted source instead:
+#   local dev : pnpm config set "//npm.pkg.github.com/:_authToken" <token>
+#   CI        : actions/setup-node writes it to the user-level ~/.npmrc
+<%= npmScopes %>

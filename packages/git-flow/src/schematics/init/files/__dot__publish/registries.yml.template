@@ -1,0 +1,4 @@
+# Registries used when publishing release artifacts.
+# Referenced by each project's release-artifacts.yml (registries: [...]).
+registries:
+<%= registries %>

@@ -8,6 +8,7 @@ import {
 import { posix } from 'node:path';
 import { Node, type SourceFile, SyntaxKind, type Statement } from 'ts-morph';
 import {
+  barrelExports,
   checkBoundaries,
   cleanPath,
   commitTsWorkspace,
@@ -18,6 +19,10 @@ import {
   normalizeImports,
   readJson,
   readSheriffConfig,
+  relativeFile,
+  resolveImport,
+  resolveNamedImport,
+  resolvedWorkspaceFile,
   workspace,
   workspacePackages,
   type BoundaryViolation,
@@ -117,7 +122,8 @@ export function planFromOptions(tree: Tree, options: MoveOptions): MovePlan {
     throw new SchematicsException('Nothing to move: give --from and --to, or --manifest.');
   }
   for (const [from, to] of Object.entries(files)) {
-    if (tree.exists(to)) throw new SchematicsException(`${to} already exists (moving ${from}).`);
+    if (tree.exists(to) && !isPlaceholderBarrel(tree.readText(to)))
+      throw new SchematicsException(`${to} already exists (moving ${from}).`);
   }
   return { files, symbols };
 }
@@ -131,6 +137,14 @@ export function performMove(tree: Tree, plan: MovePlan): MoveReport {
   const affected = new Set<SourceFile>();
   const movedSymbols = new Map<string, SourceFile>();
   const moved: string[] = [];
+
+  // Every import of what moves, found before anything moves: the move rewrites only these (and the
+  // moved files' own), so the rest of the workspace keeps its imports as they are.
+  const sources = new Set<string>([
+    ...Object.keys(plan.files).filter(isSourceFile),
+    ...plan.symbols.map((s) => s.from),
+  ]);
+  const references = referencesTo(tsws, sources);
 
   // Symbols first: a file move afterwards carries what was moved into it.
   for (const s of plan.symbols) {
@@ -173,6 +187,8 @@ export function performMove(tree: Tree, plan: MovePlan): MoveReport {
     if (!isSourceFile(from)) continue;
     const sf = tsws.project.getSourceFile('/' + from);
     if (!sf) throw new SchematicsException(`${from} is not in the workspace's sources.`);
+    // A generated layer barrel with nothing in it yet (`export {};`) gives way to the moved file.
+    tsws.project.getSourceFile('/' + to)?.delete();
     for (const ref of sf.getReferencingSourceFiles()) affected.add(ref);
     affected.add(sf);
     // Importers that reached it through its old barrel lose the name once the barrel drops it.
@@ -207,11 +223,44 @@ export function performMove(tree: Tree, plan: MovePlan): MoveReport {
     if (barrel) affected.add(barrel);
   }
 
-  // Every import in the workspace to the specifier Sheriff expects; only what differs is touched.
+  // An import through a path alias (`'cart-data'`) still names the old place: ts-morph repoints
+  // only relative ones. Point it at the new file, for the pass below to turn into the right one.
+  for (const [node, before] of references) {
+    if (node.wasForgotten()) continue;
+    const after = plan.files[before];
+    if (!after) continue;
+    const fromPath = cleanPath(node.getSourceFile().getFilePath());
+    if (Node.isImportDeclaration(node)) {
+      const now = resolvedWorkspaceFile(node);
+      if (now && cleanPath(now.getFilePath()) === after) continue;
+      node.setModuleSpecifier(relativeFile(fromPath, after));
+    } else if (Node.isCallExpression(node)) {
+      const arg = node.getArguments()[0];
+      if (!arg || !Node.isStringLiteral(arg)) continue;
+      if (resolveImport(tsws, fromPath, arg.getLiteralText()) === after) continue;
+      arg.setLiteralValue(relativeFile(fromPath, after));
+    }
+  }
+
+  // To the specifiers Sheriff expects: every import of the moved files, and the imports of them
+  // elsewhere; only what differs is touched.
+  // A symbol's old file counts as moved: its imports were edited when the symbol left.
+  const movedTo = new Set<string>([
+    ...Object.values(plan.files).filter(isSourceFile),
+    ...plan.symbols.flatMap((s) => [s.from, s.to]),
+  ]);
+  const only = new Set<Node>([...references.keys()].filter((n) => !n.wasForgotten()));
+  const importers = new Set([...only].map((n) => n.getSourceFile()));
   const rewrites: ImportRewrite[] = [];
   for (const sf of tsws.project.getSourceFiles()) {
-    if (!isConverted(tsws, sf.getFilePath())) continue;
-    const changes = normalizeImports(tsws, sf, { movedSymbols });
+    const path = cleanPath(sf.getFilePath());
+    let changes: ImportRewrite[];
+    if (movedTo.has(path)) {
+      if (!isConverted(tsws, path)) continue;
+      changes = normalizeImports(tsws, sf, { movedSymbols });
+    } else if (importers.has(sf)) {
+      changes = normalizeImports(tsws, sf, { movedSymbols, only });
+    } else continue;
     if (changes.length > 0) {
       rewrites.push(...changes);
       affected.add(sf);
@@ -286,6 +335,50 @@ function removeUnusedImports(file: SourceFile): void {
     )
       decl.remove();
   }
+}
+
+/** A barrel the schematics generated with nothing in it yet. */
+function isPlaceholderBarrel(text: string): boolean {
+  return text.replace(/\s/g, '') === 'export{};';
+}
+
+/**
+ * The imports (declarations and dynamic `import()` calls) of the given files anywhere in the
+ * workspace, each with the file it resolves to: a direct import, one through a path alias, and one
+ * of a barrel that re-exports a name declared in one of them.
+ */
+function referencesTo(tsws: TsWorkspace, paths: ReadonlySet<string>): Map<Node, string> {
+  const found = new Map<Node, string>();
+  for (const sf of tsws.project.getSourceFiles()) {
+    const fromPath = cleanPath(sf.getFilePath());
+    for (const decl of sf.getImportDeclarations()) {
+      const target = resolvedWorkspaceFile(decl);
+      if (!target) continue;
+      const path = cleanPath(target.getFilePath());
+      if (paths.has(path)) {
+        found.set(decl, path);
+        continue;
+      }
+      if (!target.getExportDeclarations().some((e) => e.getModuleSpecifier())) continue;
+      const declared = decl
+        .getNamedImports()
+        .map((spec) => resolveNamedImport(spec)?.file)
+        .concat(
+          decl.getNamespaceImport() || decl.getDefaultImport()
+            ? [...barrelExports(target).values()]
+            : [],
+        );
+      if (declared.some((f) => f && paths.has(cleanPath(f.getFilePath())))) found.set(decl, path);
+    }
+    for (const call of sf.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+      if (call.getExpression().getKind() !== SyntaxKind.ImportKeyword) continue;
+      const arg = call.getArguments()[0];
+      if (!arg || !Node.isStringLiteral(arg)) continue;
+      const resolved = resolveImport(tsws, fromPath, arg.getLiteralText());
+      if (resolved && paths.has(resolved)) found.set(call, resolved);
+    }
+  }
+  return found;
 }
 
 function isBarrel(sf: SourceFile): boolean {
