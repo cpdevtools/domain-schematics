@@ -39,8 +39,10 @@ older one. On an older CLI, pass the options by name (`--name`, `--domain`).
 
 The scope is inferred from the names the existing packages share (`@myrddraall/heroes-replay-stats-`
 for a workspace whose packages are `…-common`, `…-shell`), else from the root package name. The
-prefix comes from an app's `angular.json`. Every app and package `tsconfig.json` must extend the root
-one, so Sheriff finds its config through the `extends` chain.
+prefix comes from an app's `angular.json`. The folders are `apps`, `packages` and `libs` unless
+`--apps`, `--packages` or `--libs` name others. Running `init` (or `ng add`) again keeps the
+`domainPackages` block as it is, except for the options passed. Every app and package
+`tsconfig.json` must extend the root one, so Sheriff finds its config through the `extends` chain.
 
 The folders (`--apps`, `--packages`, `--libs`; `apps`, `packages` and `libs` by default) may be
 nested, such as `src/apps` and `src/packages`; a leading `./` or a trailing slash is dropped. The

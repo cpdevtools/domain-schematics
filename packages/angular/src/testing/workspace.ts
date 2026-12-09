@@ -7,12 +7,18 @@ import { ngAdd } from '../schematics/ng-add';
 
 const runner = new SchematicTestRunner(
   '@cpdevtools/angular-schematics',
-  join(__dirname, '../collection.json'),
+  // The built collection: the schematics run as published (the test script builds first).
+  join(__dirname, '../../dist/collection.json'),
 );
 
 /** Runs a rule against a tree, as the engine would. */
 export async function run(rule: Rule, tree: Tree): Promise<Tree> {
   return firstValueFrom(runner.callRule(rule, tree));
+}
+
+/** Runs a schematic of the collection by name, with its schema's defaults, as the CLI would. */
+export function runSchematic(name: string, options: object, tree: Tree): Promise<Tree> {
+  return runner.runSchematic(name, options, tree);
 }
 
 export interface FakeWorkspaceOptions {
