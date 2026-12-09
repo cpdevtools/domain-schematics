@@ -27,12 +27,13 @@ export type Visibility = 'private' | 'internal' | 'public';
 export const RULESET_NAME = 'Protect release lines from deletion';
 
 /**
- * The branches the ruleset covers, as ref patterns under `refs/heads/`: every mainline (git-flow's
- * branches without a `/`: `main`, maintenance lines like `v1` and `v2.4`) and its release branch.
- * A ruleset's `*` stops at `/`, so a development branch (`feature/x`) and its release branch
- * (`release/feature/x`) stay out, and cleanup can still delete them.
+ * The branches the ruleset covers, as ref patterns under `refs/heads/`: `main`, the maintenance
+ * lines (`v0`, `v1`, `v3.0`) and their release branches. A ruleset's `*` stops at `/`, so a
+ * development branch (`feature/x`) and its `release/feature/x` stay out, and cleanup can still
+ * delete them. Not every branch without a `/`: work branches are often named that way too
+ * (`Showroom-Fix`), and they would become undeletable.
  */
-export const RELEASE_LINE_PATTERNS = ['*', 'release/*'];
+export const RELEASE_LINE_PATTERNS = ['main', 'v*', 'release/main', 'release/v*'];
 
 export function rulesetBody(): Record<string, unknown> {
   return {
@@ -64,8 +65,8 @@ interface WorkflowPermissions {
  * - `origin` and `main`: the remote added when missing, `main` pushed when GitHub doesn't have it,
  *   and made the default branch;
  * - Actions: write permissions and allowed to create pull requests (Create Release PR needs both);
- * - the ruleset that protects every mainline (`main`, `v1`, ...) and its release branch from
- *   deletion.
+ * - the ruleset that protects `main`, the maintenance lines (`v1`, ...) and their release
+ *   branches from deletion.
  *
  * What is already in place is left as it is.
  */
@@ -177,7 +178,7 @@ export async function planGitHub(
   const rulesets = repo ? await tryGet<{ name?: string }[]>(`repos/${full}/rulesets`) : undefined;
   if (!rulesets?.some((r) => r.name === RULESET_NAME)) {
     steps.push({
-      description: `Ruleset "${RULESET_NAME}": mainlines and their release branches`,
+      description: `Ruleset "${RULESET_NAME}": main, v*, and their release branches`,
       command: 'gh',
       args: ['api', '--method', 'POST', `repos/${full}/rulesets`, '--input', '-'],
       input: JSON.stringify(rulesetBody()),
