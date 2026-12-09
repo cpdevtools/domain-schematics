@@ -50,11 +50,11 @@ describe('planGitHub', () => {
     expect(calls.every((c) => !/--method|repo create|push|remote add/.test(c.line))).toBe(true);
   });
 
-  it('protects main and release/main from deletion, with no bypass', () => {
+  it('protects every mainline and its release branch from deletion, with no bypass', () => {
     expect(rulesetBody()).toMatchObject({
       target: 'branch',
       enforcement: 'active',
-      conditions: { ref_name: { include: ['refs/heads/main', 'refs/heads/release/main'] } },
+      conditions: { ref_name: { include: ['refs/heads/*', 'refs/heads/release/*'] } },
       rules: [{ type: 'deletion' }],
       bypass_actors: [],
     });
@@ -105,7 +105,7 @@ describe('planGitHub', () => {
     });
     const plan = await planGitHub(target, 'private', exec);
     expect(plan.steps.map((s) => s.description)).toEqual([
-      `Ruleset "${RULESET_NAME}": main, release/main`,
+      `Ruleset "${RULESET_NAME}": mainlines and their release branches`,
     ]);
   });
 

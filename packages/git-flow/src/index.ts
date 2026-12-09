@@ -12,7 +12,7 @@ export { github, type GitHubOptions } from './schematics/github';
 export { exec, useExec, type Exec, type ExecResult } from './schematics/github/exec';
 export {
   planGitHub,
-  RELEASE_LINES,
+  RELEASE_LINE_PATTERNS,
   RULESET_NAME,
   rulesetBody,
   type Plan,
