@@ -71,3 +71,6 @@ export const ROOT_WIREIT: Record<string, unknown> = {
 
 /** The `.gitignore` lines `init` makes sure of. */
 export const GITIGNORE_LINES = ['node_modules/', '.wireit/'];
+
+/** The `.prettierignore` lines `init` makes sure of, also in a file the repo already had. */
+export const PRETTIERIGNORE_LINES = ['pnpm-lock.yaml'];

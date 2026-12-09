@@ -21,8 +21,8 @@ at the workspace root; `git-flow-schematics <schematic> --help` prints its argum
 ## `init`
 
 `init [<repo>] --owner <owner>` writes what git-flow needs. A file that already exists is left as
-it is; `package.json`, `pnpm-workspace.yaml` and `.gitignore` only gain what they are missing, so
-running it again changes nothing. It works in an empty folder.
+it is; `package.json`, `pnpm-workspace.yaml`, `.gitignore` and `.prettierignore` only gain what
+they are missing, so running it again changes nothing. It works in an empty folder.
 
 | File                                                                               | What                                                                                                                                                                                                                                        |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -32,6 +32,7 @@ running it again changes nothing. It works in an empty folder.
 | `.github/workflows/`                                                               | Test, Create Release PR, Build, Pack & Publish, and the two cleanups                                                                                                                                                                        |
 | `.npmrc`, `.prettierrc`, `.prettierignore`, `.syncpackrc.yml`, `.husky/pre-commit` | npm scopes (no token), formatting, package.json order, the pre-commit checks                                                                                                                                                                |
 | `.gitignore`                                                                       | `node_modules/` and `.wireit/`, when missing                                                                                                                                                                                                |
+| `.prettierignore`                                                                  | `pnpm-lock.yaml`, also in a file that was there: prettier would rewrite the lockfile pnpm writes                                                                                                                                            |
 
 | Option         | Default                                                                    |                                                                                                   |
 | -------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
@@ -48,6 +49,7 @@ A collection that extends this one runs `init` with `externalSchematic`, then ad
 - **Setup steps.** git-flow's actions set up Node and pnpm only. `setupSteps` adds steps before
   git-flow's action in Test and Build, Pack & Publish, and pins their actions in `deps.yml`:
   `setupSteps: [{ name: 'Setup .NET', uses: 'actions/setup-dotnet@v5', with: { 'dotnet-version': '11.x' } }]`.
+  Their `with:` inputs are written single-quoted, so a version like `10.0` stays a string.
 - **Scripts.** `init` only adds the scripts that are missing. Write your own versions (a
   `--workspace-concurrency=1` build, a `prepare` that also restores tools) before running it.
 - **Registries and scopes.** Pass `registries` and `scope`.

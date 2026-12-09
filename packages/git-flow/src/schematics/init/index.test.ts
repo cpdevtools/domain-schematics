@@ -135,6 +135,10 @@ describe('init', () => {
       'Run Tests',
     ]);
     expect(test.jobs.test.steps[1].with['dotnet-version']).toBe('11.x');
+    // Laid out as the template's own steps: inputs quoted, a blank line after the step.
+    expect(tree.readText('.github/workflows/test.yml')).toContain(
+      "          dotnet-version: '11.x'\n\n      - name: Run Tests\n",
+    );
     const build = parse(tree.readText('.github/workflows/build-pack-publish.yml'));
     expect(build.jobs['build-pack'].steps.map((s: { name?: string }) => s.name)).toEqual([
       undefined,
@@ -146,6 +150,22 @@ describe('init', () => {
     ).toBe('v5');
   });
 
+  it('keeps a version input a string', async () => {
+    const tree = await runSchematic(
+      'init',
+      {
+        owner: 'acme',
+        repo: 'orders',
+        setupSteps: [
+          { name: 'Setup Go', uses: 'actions/setup-go@v6', with: { 'go-version': '1.20' } },
+        ],
+      },
+      emptyTree(),
+    );
+    const test = parse(tree.readText('.github/workflows/test.yml'));
+    expect(test.jobs.test.steps[1].with['go-version']).toBe('1.20');
+  });
+
   it('keeps what is there, and a second run changes nothing', async () => {
     const before = workspace({
       name: '@acme/orders',
@@ -154,6 +174,7 @@ describe('init', () => {
     });
     before.create('.publish/versions.yml', '0.0.0-MAIN: 2.0.0-rc.1\n');
     before.create('.gitignore', 'dist/\nnode_modules/');
+    before.create('.prettierignore', 'generated/\n');
 
     const once = await runSchematic('init', {}, before);
     expect(once.readText('.publish/versions.yml')).toBe('0.0.0-MAIN: 2.0.0-rc.1\n');
@@ -161,6 +182,7 @@ describe('init', () => {
       'pnpm run --recursive --workspace-concurrency=1 build',
     );
     expect(once.readText('.gitignore')).toBe('dist/\nnode_modules/\n.wireit/\n');
+    expect(once.readText('.prettierignore')).toBe('generated/\npnpm-lock.yaml\n');
 
     const files = once.files.map((path) => [path, once.readText(path)]);
     const twice = await runSchematic('init', {}, once);
