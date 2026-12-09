@@ -41,6 +41,11 @@
       "type": "boolean",
       "default": false,
       "description": "Give it a component store beside it."
+    },
+    "skipApps": {
+      "type": "boolean",
+      "default": false,
+      "description": "When --routed or --slot creates the domain's featureset, do not list provide<Domain>Feature() in the apps' app.config.ts."
     }
   },
   "required": ["name", "domain"]
