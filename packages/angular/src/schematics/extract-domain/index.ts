@@ -32,9 +32,9 @@ export function extractDomain(options: ExtractDomainOptions): Rule {
       const { dir } = createDomain(tree, { ...options, layers: [...layers] });
       const target = `${dir}/${layer}`;
       const plan = planFromOptions(tree, { from, to: target });
-      const report = performMove(tree, plan);
-      // What moved in becomes the layer's public surface, for the imports that reached into it: a
+      // What moves in becomes the layer's public surface, for the imports that reached into it: a
       // file of the layer's own module directly, a file of a sub-module through that module's barrel.
+      // Listed before the move, so the move rewrites those imports to the layer's entry point.
       const barrel = `${target}/index.ts`;
       const incoming = new Set(Object.values(plan.files));
       for (const to of incoming) {
@@ -46,6 +46,7 @@ export function extractDomain(options: ExtractDomainOptions): Rule {
           : posix.relative(target, to).replace(/\.(m|c)?ts$/, '');
         addExport(tree, barrel, `./${rel}`);
       }
+      const report = performMove(tree, plan);
       context.logger.info(
         `Moved ${report.moved.length} file(s) into ${target}; rewrote ${report.rewrites.length} import(s).`,
       );

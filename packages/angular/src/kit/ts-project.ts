@@ -340,8 +340,9 @@ export interface ImportRewrite {
 /**
  * Rewrites a file's imports of workspace sources to the specifiers Sheriff expects, resolving each
  * named import to the file that declares it: one import whose names now live in two modules
- * becomes two, keeping each name's `type` modifier and the file's quote style. Imports it cannot
- * resolve are left alone. Returns what changed.
+ * becomes two, keeping each name's `type` modifier and the file's quote style. A name only goes
+ * through a barrel or entry point that exports it; otherwise it keeps the import it had. Imports it
+ * cannot resolve are left alone. Returns what changed.
  */
 export interface NormalizeOptions {
   /** Where a name that no longer resolves through its old barrel now lives (a moved symbol). */
@@ -366,6 +367,25 @@ export function normalizeImports(
   const changes: ImportRewrite[] = [];
   const fromPath = cleanPath(file.getFilePath());
   const quote = importQuote(file);
+  const exportsAt = specifierExports(tsws, fromPath);
+  // A barrel exports only what it lists (a pre-Sheriff app deep-imports the rest), so a specifier
+  // is only used when the module it names exports the name, from the same declaration. One that
+  // resolves to no workspace source cannot be checked and is used as it is.
+  const provides = (specifier: string, name: string, declFile: SourceFile | undefined) => {
+    const exported = exportsAt(specifier);
+    if (!exported) return true;
+    const file = exported.names.get(name);
+    return file !== undefined && (!declFile || file === declFile);
+  };
+  // For a namespace or dynamic import: every name the file exports.
+  const covers = (specifier: string, target: SourceFile) => {
+    const exported = exportsAt(specifier);
+    if (!exported || exported.file === target) return true;
+    for (const [name, file] of barrelExports(target)) {
+      if (exported.names.get(name) !== file) return false;
+    }
+    return true;
+  };
   for (const decl of file.getImportDeclarations()) {
     const target = resolvedWorkspaceFile(decl);
     if (!target) continue;
@@ -382,21 +402,39 @@ export function normalizeImports(
     const defaultImport = decl.getDefaultImport()?.getText();
     const namespaceImport = decl.getNamespaceImport()?.getText();
     const moduleSpecifier = importSpecifier(tsws, fromPath, cleanPath(target.getFilePath()));
-    if (defaultImport) group(moduleSpecifier).defaultImport = defaultImport;
-    if (namespaceImport) group(moduleSpecifier).namespaceImport = namespaceImport;
+    if (defaultImport) {
+      const declFile = barrelExports(target).get('default');
+      const ok = moduleSpecifier === current || provides(moduleSpecifier, 'default', declFile);
+      group(ok ? moduleSpecifier : current).defaultImport = defaultImport;
+    }
+    if (namespaceImport) {
+      const ok = moduleSpecifier === current || covers(moduleSpecifier, target);
+      group(ok ? moduleSpecifier : current).namespaceImport = namespaceImport;
+    }
     for (const spec of decl.getNamedImports()) {
+      const name = spec.getName();
       const resolved = resolveNamedImport(spec);
-      const declFile = resolved?.file ?? options.movedSymbols?.get(spec.getName()) ?? target;
-      const specifier = importSpecifier(tsws, fromPath, cleanPath(declFile.getFilePath()));
+      const declFile = resolved?.file ?? options.movedSymbols?.get(name);
+      let specifier = importSpecifier(tsws, fromPath, cleanPath((declFile ?? target).getFilePath()));
+      // Not exported there: the import keeps its path, or names the declaring file if the path
+      // lost the name (a moved symbol its old barrel no longer exports).
+      if (specifier !== current && !provides(specifier, name, declFile)) {
+        specifier =
+          provides(current, name, declFile) || !declFile
+            ? current
+            : relativeFile(fromPath, cleanPath(declFile.getFilePath()));
+      }
       group(specifier).named.push({
-        name: spec.getName(),
+        name,
         alias: spec.getAliasNode()?.getText(),
         type: spec.isTypeOnly() || (resolved?.typeOnly ?? false),
       });
     }
     if (groups.size === 0) {
-      // A side-effect import: only its specifier can change.
+      // A side-effect import: only its specifier can change, to a module that still loads it.
       if (moduleSpecifier === current) continue;
+      const loaded = exportsAt(moduleSpecifier)?.file;
+      if (loaded && !reexports(loaded, target)) continue;
       const before = decl.getText();
       decl.setModuleSpecifier(moduleSpecifier);
       changes.push({ file: fromPath, before, after: decl.getText() });
@@ -420,11 +458,43 @@ export function normalizeImports(
     if (!resolved) continue;
     const specifier = importSpecifier(tsws, fromPath, resolved);
     if (specifier === current) continue;
+    const target = tsws.project.getSourceFile('/' + resolved);
+    if (target && !covers(specifier, target)) continue;
     const before = call.getText();
     arg.setLiteralValue(specifier);
     changes.push({ file: fromPath, before, after: call.getText() });
   }
   return changes;
+}
+
+/**
+ * From one file: the workspace source a specifier resolves to and what it exports (each name and
+ * the file that declares it), or `undefined` when it resolves to none. Cached per specifier.
+ */
+function specifierExports(
+  tsws: TsWorkspace,
+  fromPath: string,
+): (specifier: string) => { file: SourceFile; names: Map<string, SourceFile> } | undefined {
+  const cache = new Map<string, { file: SourceFile; names: Map<string, SourceFile> } | undefined>();
+  return (specifier) => {
+    if (!cache.has(specifier)) {
+      const path = resolveImport(tsws, fromPath, specifier);
+      const file = path ? tsws.project.getSourceFile('/' + path) : undefined;
+      cache.set(specifier, file && { file, names: barrelExports(file) });
+    }
+    return cache.get(specifier);
+  };
+}
+
+/** Whether loading a module loads a file: it is the file, or re-exports from it (through barrels). */
+function reexports(module: SourceFile, file: SourceFile, seen = new Set<SourceFile>()): boolean {
+  if (module === file) return true;
+  if (seen.has(module)) return false;
+  seen.add(module);
+  return module.getExportDeclarations().some((e) => {
+    const next = e.getModuleSpecifierSourceFile();
+    return next !== undefined && reexports(next, file, seen);
+  });
 }
 
 function squash(text: string): string {
