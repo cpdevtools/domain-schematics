@@ -7,13 +7,14 @@ import {
 } from '@angular-devkit/schematics';
 import { commandName, formatFiles, generateFiles, updateJson } from '@cpdevtools/schematics-kit';
 import { join } from 'node:path';
-import { isSeq, parseDocument, stringify } from 'yaml';
+import { isSeq, parseDocument, Scalar, stringify } from 'yaml';
 import { repoTarget } from '../../repo';
 import { ensureLines } from '../../text';
 import {
   ACTIONS,
   GITIGNORE_LINES,
   NPM_DEV_DEPENDENCIES,
+  PRETTIERIGNORE_LINES,
   RELEASE_AGE_EXCLUDE,
   ROOT_SCRIPTS,
   ROOT_WIREIT,
@@ -112,6 +113,8 @@ export function init(options: InitOptions): Rule {
       updateRootPackage(tree, owner, name, scope);
       ensureReleaseAgeExclude(tree);
       ensureLines(tree, '.gitignore', GITIGNORE_LINES);
+      // Prettier would rewrite the lockfile pnpm writes; also in a .prettierignore that was there.
+      ensureLines(tree, '.prettierignore', PRETTIERIGNORE_LINES);
 
       context.logger.info(
         `${owner}/${name} on git-flow: run \`pnpm install\`, then \`${commandName('git-flow-schematics')} github\` to create the repo on GitHub.`,
@@ -161,9 +164,28 @@ function npmScopes(registries: Record<string, Record<string, string>>, scope: st
   return [...scopes].map((s) => `${s}:registry=https://npm.pkg.github.com`);
 }
 
-/** The setup steps as workflow YAML, indented into a job's `steps:`, each followed by a blank line. */
+/**
+ * The setup steps as workflow YAML, indented into a job's `steps:`, each followed by a blank line
+ * as the template's own steps are.
+ */
 function renderSteps(steps: readonly WorkflowStep[]): string {
-  return steps.map((step) => indent(stringify([step]), 6) + '\n').join('');
+  return steps.map((step) => indent(stringify([quoteInputs(step)]), 6) + '\n\n').join('');
+}
+
+/**
+ * A step with its `with:` inputs single-quoted: action inputs are strings, and unquoted a version
+ * like `10.0` would be read as the number 10.
+ */
+function quoteInputs(step: WorkflowStep): WorkflowStep {
+  const inputs = step.with;
+  if (!inputs || typeof inputs !== 'object' || Array.isArray(inputs)) return step;
+  const quoted = Object.entries(inputs).map(([key, value]) => {
+    if (value === null || typeof value === 'object') return [key, value];
+    const scalar = new Scalar(String(value));
+    scalar.type = Scalar.QUOTE_SINGLE;
+    return [key, scalar];
+  });
+  return { ...step, with: Object.fromEntries(quoted) };
 }
 
 /** `{ 'actions/setup-dotnet': 'v5' }` from the setup steps' `uses: actions/setup-dotnet@v5`. */
