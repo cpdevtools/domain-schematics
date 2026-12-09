@@ -204,6 +204,8 @@ export function performMove(tree: Tree, plan: MovePlan): MoveReport {
     if (!isBarrel(sf)) continue;
     const barrelDir = posix.dirname(cleanPath(sf.getFilePath()));
     for (const exp of sf.getExportDeclarations()) {
+      // Only its own files' exports; one through a path alias re-exports another package on purpose.
+      if (!exp.getModuleSpecifierValue()?.startsWith('.')) continue;
       const target = exp.getModuleSpecifierSourceFile();
       if (!target) continue;
       const targetPath = cleanPath(target.getFilePath());
@@ -230,7 +232,7 @@ export function performMove(tree: Tree, plan: MovePlan): MoveReport {
     const after = plan.files[before];
     if (!after) continue;
     const fromPath = cleanPath(node.getSourceFile().getFilePath());
-    if (Node.isImportDeclaration(node)) {
+    if (Node.isImportDeclaration(node) || Node.isExportDeclaration(node)) {
       const now = resolvedWorkspaceFile(node);
       if (now && cleanPath(now.getFilePath()) === after) continue;
       node.setModuleSpecifier(relativeFile(fromPath, after));
@@ -257,7 +259,7 @@ export function performMove(tree: Tree, plan: MovePlan): MoveReport {
     let changes: ImportRewrite[];
     if (movedTo.has(path)) {
       if (!isConverted(tsws, path)) continue;
-      changes = normalizeImports(tsws, sf, { movedSymbols });
+      changes = normalizeImports(tsws, sf, { movedSymbols, reexports: only });
     } else if (importers.has(sf)) {
       changes = normalizeImports(tsws, sf, { movedSymbols, only });
     } else continue;
@@ -343,8 +345,8 @@ function isPlaceholderBarrel(text: string): boolean {
 }
 
 /**
- * The imports (declarations and dynamic `import()` calls) of the given files anywhere in the
- * workspace, each with the file it resolves to: a direct import, one through a path alias, and one
+ * The imports (declarations, re-exports and dynamic `import()` calls) of the given files anywhere
+ * in the workspace, each with the file it resolves to: a direct import, one through a path alias, and one
  * of a barrel that re-exports a name declared in one of them.
  */
 function referencesTo(tsws: TsWorkspace, paths: ReadonlySet<string>): Map<Node, string> {
@@ -369,6 +371,15 @@ function referencesTo(tsws: TsWorkspace, paths: ReadonlySet<string>): Map<Node, 
             : [],
         );
       if (declared.some((f) => f && paths.has(cleanPath(f.getFilePath())))) found.set(decl, path);
+    }
+    // Re-exports (`export { CartStore } from 'cart-data'`, `export * from 'cart-data'`).
+    for (const decl of sf.getExportDeclarations()) {
+      const target = resolvedWorkspaceFile(decl);
+      if (!target) continue;
+      const path = cleanPath(target.getFilePath());
+      const declared = decl.getNamedExports().map((spec) => resolveNamedImport(spec)?.file);
+      if (paths.has(path) || declared.some((f) => f && paths.has(cleanPath(f.getFilePath()))))
+        found.set(decl, path);
     }
     for (const call of sf.getDescendantsOfKind(SyntaxKind.CallExpression)) {
       if (call.getExpression().getKind() !== SyntaxKind.ImportKeyword) continue;
