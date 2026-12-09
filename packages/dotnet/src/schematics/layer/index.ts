@@ -1,6 +1,7 @@
 import { chain, SchematicsException, type Rule, type Tree } from '@angular-devkit/schematics';
 import {
   assertDomainName,
+  cliName,
   createLayer,
   domainDir,
   hasContent,
@@ -26,7 +27,7 @@ export function layer(options: LayerOptions): Rule {
       const dir = domainDir(ctx, options.domain);
       if (layersOf(tree, dir).length === 0) {
         throw new SchematicsException(
-          `No domain ${options.domain} in ${ctx.project}. Create it with \`dotnet-schematics domain ${options.domain} --layers ${layerName}\`.`,
+          `No domain ${options.domain} in ${ctx.project}. Create it with \`${cliName()} domain ${options.domain} --layers ${layerName}\`.`,
         );
       }
       if (hasContent(tree, `${dir}/${layerName}`)) {

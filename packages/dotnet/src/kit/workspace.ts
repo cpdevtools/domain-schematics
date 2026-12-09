@@ -1,5 +1,6 @@
 import { SchematicsException, type Tree } from '@angular-devkit/schematics';
 import { readJsonIfExists } from '@cpdevtools/schematics-kit';
+import { cliName } from './cli-name';
 
 /** The `dotnetDomains` block of the root `package.json`, written by `init`. */
 export interface DotnetDomainsConfig {
@@ -31,7 +32,7 @@ export function workspace(tree: Tree): DotnetDomainsConfig {
   const config = root[CONFIG_KEY] as Partial<DotnetDomainsConfig> | undefined;
   if (!config?.rootNamespace) {
     throw new SchematicsException(
-      `No "${CONFIG_KEY}" config in the root package.json. Run \`dotnet-schematics init\` first.`,
+      `No "${CONFIG_KEY}" config in the root package.json. Run \`${cliName()} init\` first.`,
     );
   }
   return { ...DEFAULT_CONFIG, ...config, rootNamespace: config.rootNamespace };

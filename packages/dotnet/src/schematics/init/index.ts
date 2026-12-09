@@ -10,6 +10,7 @@ import {
   DEFAULT_CONFIG,
   SERVICE_SEGMENT,
   VERSIONS,
+  cliName,
   commonNamespace,
   ensureLines,
   generateFiles,
@@ -97,7 +98,7 @@ function resolveConfig(tree: Tree, options: InitOptions): DotnetDomainsConfig {
     options.rootNamespace ?? existing.rootNamespace ?? inferRootNamespace(tree, projects);
   if (!rootNamespace) {
     throw new SchematicsException(
-      `No projects in ${projects}/ to take the root namespace from. Give it: \`dotnet-schematics init Acme.Orders\`.`,
+      `No projects in ${projects}/ to take the root namespace from. Give it: \`${cliName()} init Acme.Orders\`.`,
     );
   }
   if (!isNamespace(rootNamespace)) {

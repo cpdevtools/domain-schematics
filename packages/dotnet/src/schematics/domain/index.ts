@@ -2,6 +2,7 @@ import { chain, SchematicsException, type Rule, type SchematicContext, type Tree
 import {
   LAYERS,
   assertDomainName,
+  cliName,
   createLayer,
   domainDir,
   layersOf,
@@ -36,7 +37,7 @@ export function domain(options: DomainOptions): Rule {
       // A folder holding only nested domains (ProductTypes with Standard/ and Wire/) is not one yet.
       if (layersOf(tree, dir).length > 0) {
         throw new SchematicsException(
-          `${options.name} already exists in ${ctx.project}. Add a layer with \`dotnet-schematics layer ${options.name} <Layer>\`.`,
+          `${options.name} already exists in ${ctx.project}. Add a layer with \`${cliName()} layer ${options.name} <Layer>\`.`,
         );
       }
       const ordered = LAYERS.filter((l) => layers.includes(l));

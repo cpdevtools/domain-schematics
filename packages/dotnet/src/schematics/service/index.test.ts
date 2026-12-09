@@ -48,6 +48,21 @@ describe('service', () => {
     );
   });
 
+  it("depends on the root library's package, so pnpm builds the library first", async () => {
+    const tree = await runSchematic('service', {}, await runSchematic('library', {}, await initialized()));
+
+    expect(readJsonFile(tree, `${DIR}/package.json`).dependencies).toEqual({
+      orders: 'workspace:*',
+    });
+  });
+
+  it('lists its scripts in alphabetical order', async () => {
+    const tree = await runSchematic('service', {}, await initialized());
+
+    const scripts = Object.keys(readJsonFile(tree, `${DIR}/package.json`).scripts);
+    expect(scripts).toEqual([...scripts].sort());
+  });
+
   it('creates it without a library, with the OpenAPI version of the framework', async () => {
     const tree = await runSchematic('service', {}, await initialized('net10.0'));
     expect(tree.readText(`${DIR}/src/Acme.Orders.Api.csproj`)).not.toContain('ProjectReference');
@@ -57,6 +72,7 @@ describe('service', () => {
     expect(tree.readText('Directory.Packages.props')).toContain(
       '<PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />',
     );
+    expect(readJsonFile(tree, `${DIR}/package.json`).dependencies).toBeUndefined();
   });
 
   it('refuses a second service and a framework it has no OpenAPI version for', async () => {

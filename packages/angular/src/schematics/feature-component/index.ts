@@ -1,4 +1,10 @@
-import { chain, SchematicsException, type Rule, type Tree } from '@angular-devkit/schematics';
+import {
+  chain,
+  SchematicsException,
+  type Rule,
+  type SchematicContext,
+  type Tree,
+} from '@angular-devkit/schematics';
 import {
   addArrayElement,
   addExport,
@@ -21,8 +27,10 @@ import {
   subPath,
   templates,
   templateVars,
+  type DomainContext,
 } from '../common';
-import { createFeatureset } from '../featureset';
+import { createFeatureset, listInApps } from '../featureset';
+import { ensureUse } from '../uses';
 import { workspaceVersions } from '../versions';
 
 export interface FeatureComponentOptions {
@@ -34,11 +42,12 @@ export interface FeatureComponentOptions {
   slot?: string;
   slotDomain?: string;
   store?: boolean;
+  skipApps?: boolean;
 }
 
 export function featureComponent(options: FeatureComponentOptions): Rule {
   return chain([
-    async (tree: Tree) => {
+    async (tree: Tree, context: SchematicContext) => {
       const ctx = domainContext(tree, options.domain);
       const layerDir = await ensureEntryPoint(tree, ctx, 'feature');
       const n = names(options.name, ctx.ws.prefix);
@@ -67,6 +76,12 @@ export function featureComponent(options: FeatureComponentOptions): Rule {
         addExport(tree, `${layerDir}/index.ts`, `./${sub}/${n.fileName}`);
       }
 
+      if (ownModule) {
+        // A featureset made here is listed in the apps as `featureset` lists it.
+        const { created } = await createFeatureset(tree, ctx);
+        if (created && !options.skipApps) listInApps(tree, ctx, context);
+      }
+
       if (options.routed) {
         const { routes } = await createFeatureset(tree, ctx);
         const route = options.route ?? n.fileName.replace(/-page$/, '');
@@ -88,10 +103,10 @@ export function featureComponent(options: FeatureComponentOptions): Rule {
       if (options.slot) {
         const { provide } = await createFeatureset(tree, ctx);
         const fn = `provide${names(ctx.domain).className}Feature`;
+        const slotDomain = options.slotDomain || ctx.domain;
+        if (slotDomain !== ctx.domain) useSlotDomain(tree, ctx, options.slot, slotDomain);
         const slotSpecifier =
-          options.slotDomain && options.slotDomain !== ctx.domain
-            ? entryPoint(ctx.ws, options.slotDomain, 'ui')
-            : '../ui';
+          slotDomain !== ctx.domain ? entryPoint(ctx.ws, slotDomain, 'ui') : '../ui';
         editTs(tree, provide, (file) => {
           const array = returnedArray(file, fn);
           if (!array)
@@ -108,3 +123,19 @@ export function featureComponent(options: FeatureComponentOptions): Rule {
 }
 
 export default featureComponent;
+
+/**
+ * Filling a slot of another domain imports that domain's `ui`: the domain rule has to allow it,
+ * and the dependency (and, unless the domain is shared or already used, the `uses` line) comes
+ * with it.
+ */
+function useSlotDomain(tree: Tree, ctx: DomainContext, slot: string, slotDomain: string): void {
+  try {
+    ensureUse(tree, ctx, slotDomain);
+  } catch (e) {
+    if (!(e instanceof SchematicsException)) throw e;
+    throw new SchematicsException(
+      `Filling ${slot} makes ${ctx.domain} import ${slotDomain}: ${e.message}`,
+    );
+  }
+}

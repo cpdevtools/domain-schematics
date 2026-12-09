@@ -64,6 +64,13 @@ describe('tests', () => {
     expect(tree.readText('Directory.Packages.props')).not.toContain('Mvc.Testing');
   });
 
+  it('lists its scripts in alphabetical order', async () => {
+    const tree = await runSchematic('tests', {}, await initialized());
+
+    const scripts = Object.keys(readJsonFile(tree, `${DIR}/package.json`).scripts);
+    expect(scripts).toEqual([...scripts].sort());
+  });
+
   it('refuses a second tests project', async () => {
     const tree = await runSchematic('tests', {}, await initialized());
     await expect(runSchematic('tests', {}, tree)).rejects.toThrow('already exists');

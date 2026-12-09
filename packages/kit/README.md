@@ -11,7 +11,7 @@ It holds what doesn't depend on the kind of workspace; each collection adds its 
 | `readJson`, `readJsonIfExists`, `updateJson(tree, path, fn)`, `writeJson`, `upsertJson` | JSON and JSONC; `updateJson` keeps comments, key order and formatting                   |
 | `formatFiles(tree)`                                                | The workspace's prettier over the files the run changed                                                      |
 | `canPrompt`, `confirm(question)`                                   | A yes/no question on an interactive terminal                                                                 |
-| `runCli({ name, collection })` | A command line for a collection: `<name> <schematic> [<arg>...] [--<option> <value>...] [--dry-run]`, run in the current folder; positional arguments fill the schema's `$source: argv` options. Resolves to the exit code |
+| `runCli({ name, collection })` | A command line for a collection: `<name> <schematic> [<arg>...] [--<option> <value>...] [--dry-run]`, run in the current folder; positional arguments fill the schema's `$source: argv` options. `--dry-run` and the schema's boolean options are flags (`--x`, `--x=false`, `--x false`, `--no-x`), so a word after one is a positional argument. `<name> --help` lists the schematics; `--help` after a schematic prints its arguments and options instead of running it. Resolves to the exit code |
 | `SchematicsException`                                              | Re-exported from `@angular-devkit/schematics`                                                                |
 
 It builds on [ts-dev-utilities](https://github.com/cpdevtools/ts-dev-utilities) for JSON editing
