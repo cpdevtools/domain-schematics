@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import {
   assertDomainName,
   canPrompt,
+  cliName,
   confirm,
   createLayer,
   domainDir,
@@ -59,11 +60,11 @@ export async function layerTarget(
   const layers = layersOf(tree, dir);
   if (layers.length === 0) {
     throw new SchematicsException(
-      `No domain ${options.domain} in ${ctx.project}. Create it with \`dotnet-schematics domain ${options.domain} --layers ${layer}${project}\`.`,
+      `No domain ${options.domain} in ${ctx.project}. Create it with \`${cliName()} domain ${options.domain} --layers ${layer}${project}\`.`,
     );
   }
   if (!layers.includes(layer)) {
-    const add = `dotnet-schematics layer ${options.domain} ${layer}${project}`;
+    const add = `${cliName()} layer ${options.domain} ${layer}${project}`;
     if (!canPrompt()) {
       throw new SchematicsException(
         `${options.domain} has no ${layer} layer. Add it first: \`${add}\`.`,

@@ -1,4 +1,5 @@
 import { SchematicsException, type Tree } from '@angular-devkit/schematics';
+import { cliName } from './cli-name';
 import { isLayer, LAYERS, type Layer } from './layers';
 import { isNamespace, projectDir, projectName, workspace, type DotnetDomainsConfig } from './workspace';
 
@@ -24,7 +25,7 @@ export function projectContext(tree: Tree, name?: string): ProjectContext {
   const srcDir = `${projectDir(config, project)}/src`;
   if (!tree.exists(`${srcDir}/${project}.csproj`)) {
     throw new SchematicsException(
-      `No project ${project} in ${config.projects}/. Create it with \`dotnet-schematics library${name ? ` ${name}` : ''}\`.`,
+      `No project ${project} in ${config.projects}/. Create it with \`${cliName()} library${name ? ` ${name}` : ''}\`.`,
     );
   }
   return { config, project, srcDir };

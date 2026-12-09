@@ -30,6 +30,19 @@ function coerce(value: string): string | boolean | number {
   return value;
 }
 
+/** The environment variable runCli puts the running command's name in. */
+export const CLI_NAME_ENV = 'SCHEMATICS_CLI_NAME';
+
+/**
+ * The name of the command running the schematics, for messages that tell the user what to run
+ * next: the `name` runCli was given, or `fallback` outside it (tests, `ng generate`). An
+ * environment variable rather than module state, so a collection that extends another one and
+ * loads its own copy of this package still sees it.
+ */
+export function commandName(fallback: string): string {
+  return process.env[CLI_NAME_ENV] || fallback;
+}
+
 export interface CliOptions {
   /** The command name, for the usage text and the logger: `dotnet-schematics`. */
   readonly name: string;
@@ -115,6 +128,8 @@ export function runCli({ name, collection, argv = process.argv.slice(2) }: CliOp
   });
 
   // In a then(): an unknown schematic throws before execute() returns.
+  const previousName = process.env[CLI_NAME_ENV];
+  process.env[CLI_NAME_ENV] = name;
   return Promise.resolve()
     .then(() => workflow.execute({ collection, schematic: command, options, logger }).toPromise())
     .then(
@@ -123,5 +138,9 @@ export function runCli({ name, collection, argv = process.argv.slice(2) }: CliOp
         console.error(error instanceof Error ? error.message : String(error));
         return 1;
       },
-    );
+    )
+    .finally(() => {
+      if (previousName === undefined) delete process.env[CLI_NAME_ENV];
+      else process.env[CLI_NAME_ENV] = previousName;
+    });
 }
