@@ -31,16 +31,20 @@ export function featureset(options: FeaturesetOptions): Rule {
 
 export default featureset;
 
-/** Writes the featureset files if the domain has none yet. Returns the routes file. */
+/**
+ * Writes the featureset files if the domain has none yet. Returns the routes and provide files, and
+ * whether the featureset was created by this call.
+ */
 export async function createFeatureset(
   tree: Tree,
   ctx: DomainContext,
-): Promise<{ routes: string; provide: string }> {
+): Promise<{ routes: string; provide: string; created: boolean }> {
   const dir = await ensureEntryPoint(tree, ctx, 'provide');
   const n = names(ctx.domain);
   const provide = `${dir}/provide-${n.fileName}-feature.ts`;
   const routes = `${dir}/routes.ts`;
-  if (!tree.exists(provide)) {
+  const created = !tree.exists(provide);
+  if (created) {
     generateFiles(tree, templates(__dirname), dir, { ...n });
     addExport(tree, `${dir}/index.ts`, `./provide-${n.fileName}-feature`);
     addExport(tree, `${dir}/index.ts`, './routes');
@@ -51,11 +55,11 @@ export async function createFeatureset(
     );
     addExport(tree, `${dir}/index.ts`, './routes');
   }
-  return { routes, provide };
+  return { routes, provide, created };
 }
 
 /** Adds `provide<Domain>Feature()` to each app's `app.config.ts` providers, before `provideRouter`. */
-function listInApps(tree: Tree, ctx: DomainContext, context: SchematicContext): void {
+export function listInApps(tree: Tree, ctx: DomainContext, context: SchematicContext): void {
   const fn = `provide${names(ctx.domain).className}Feature`;
   for (const app of appDirs(tree, ctx.ws)) {
     const config = `${app}/src/app/app.config.ts`;
