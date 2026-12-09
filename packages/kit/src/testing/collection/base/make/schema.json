@@ -1,0 +1,33 @@
+{
+  "$schema": "http://json-schema.org/schema",
+  "$id": "KitTestingMake",
+  "type": "object",
+  "properties": {
+    "name": {
+      "type": "string",
+      "description": "What made.txt says.",
+      "$default": { "$source": "argv", "index": 0 }
+    },
+    "folder": {
+      "type": "string",
+      "description": "Where made.txt goes.",
+      "$default": { "$source": "argv", "index": 1 }
+    },
+    "count": {
+      "type": "number",
+      "description": "How many lines.",
+      "default": 1
+    },
+    "style": {
+      "type": "string",
+      "description": "How the lines look.",
+      "enum": ["plain", "loud"],
+      "default": "plain"
+    },
+    "force": {
+      "type": "boolean",
+      "description": "Overwrite made.txt."
+    }
+  },
+  "required": ["name"]
+}

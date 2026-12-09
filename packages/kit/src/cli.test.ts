@@ -1,116 +1,90 @@
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { MockInstance } from 'vitest';
 import { runCli } from './cli';
 
-/**
- * A collection with one schematic, `probe`, that writes its options to `<name>.json`: a name from
- * argv, a boolean that defaults to true and a string. `extended/` extends it with no schematics of
- * its own.
- */
-function probeCollection(): string {
-  const dir = mkdtempSync(join(tmpdir(), 'kit-cli-collection-'));
-  writeFileSync(
-    join(dir, 'collection.json'),
-    JSON.stringify({
-      schematics: {
-        probe: {
-          description: 'Writes its options.',
-          factory: './index#probe',
-          schema: './schema.json',
-        },
-      },
-    }),
-  );
-  writeFileSync(
-    join(dir, 'schema.json'),
-    JSON.stringify({
-      type: 'object',
-      properties: {
-        name: { type: 'string', $default: { $source: 'argv', index: 0 } },
-        packable: { type: 'boolean', default: true },
-        label: { type: 'string' },
-      },
-      required: ['name'],
-    }),
-  );
-  writeFileSync(
-    join(dir, 'index.js'),
-    'exports.probe = (options) => (tree) => tree.create(`${options.name}.json`, JSON.stringify(options));\n',
-  );
-  mkdirSync(join(dir, 'extended'));
-  writeFileSync(
-    join(dir, 'extended/collection.json'),
-    JSON.stringify({ extends: ['../collection.json'], schematics: {} }),
-  );
-  return dir;
-}
+// Extends ./base/collection.json, which has the one schematic, `make`: it writes made.txt.
+const collection = join(__dirname, 'testing', 'collection', 'collection.json');
 
-const collection = probeCollection();
-let workspace: string;
-let logged: string[];
+const collectionUsage = [
+  'Usage: kit-test <schematic> [<arg>...] [--<option> <value>...] [--dry-run]',
+  '',
+  'Schematics:',
+  '  make           Writes made.txt.',
+].join('\n');
 
-beforeEach(() => {
-  workspace = mkdtempSync(join(tmpdir(), 'kit-cli-'));
-  vi.spyOn(process, 'cwd').mockReturnValue(workspace);
-  logged = [];
-  vi.spyOn(console, 'log').mockImplementation((message: string) => void logged.push(message));
-  vi.spyOn(console, 'error').mockImplementation((message: string) => void logged.push(message));
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-});
-
-function run(...argv: string[]): Promise<number> {
-  return runCli({
-    name: 'probe-schematics',
-    collection: join(collection, 'collection.json'),
-    argv,
-  });
-}
-
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-function written(name: string): any {
-  return JSON.parse(readFileSync(join(workspace, `${name}.json`), 'utf8'));
-}
+const makeUsage = [
+  'Usage: kit-test make <name> [<folder>] [--<option> <value>...] [--dry-run]',
+  '',
+  'Writes made.txt.',
+  '',
+  'Arguments:',
+  '  <name>    What made.txt says. (string, required; or --name)',
+  '  <folder>  Where made.txt goes. (string; or --folder)',
+  '',
+  'Options:',
+  '  --count <number>      How many lines. (default: 1)',
+  '  --style <plain|loud>  How the lines look. (default: plain)',
+  '  --force               Overwrite made.txt.',
+  '  --dry-run             List the changes without writing them.',
+].join('\n');
 
 describe('runCli', () => {
-  it('takes the word after --dry-run as a positional and writes nothing', async () => {
-    expect(await run('probe', '--dry-run', 'Integrations')).toBe(0);
+  const cwd = process.cwd();
+  let root: string;
+  let log: MockInstance<typeof console.log>;
+  let error: MockInstance<typeof console.error>;
 
-    expect(logged).toContain('CREATE Integrations.json');
-    expect(logged).toContain('Dry run: nothing was written.');
-    expect(readdirSync(workspace)).toEqual([]);
+  beforeEach(() => {
+    root = mkdtempSync(join(tmpdir(), 'kit-cli-'));
+    process.chdir(root);
+    log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
   });
 
-  it("takes the word after a schema's boolean option as a positional", async () => {
-    expect(await run('probe', '--packable', 'Integrations')).toBe(0);
-
-    expect(written('Integrations')).toMatchObject({ name: 'Integrations', packable: true });
+  afterEach(() => {
+    process.chdir(cwd);
+    vi.restoreAllMocks();
   });
 
-  it.each([['--packable=false'], ['--packable', 'false'], ['--no-packable']])(
-    'turns a boolean option off with %s',
-    async (...flag) => {
-      expect(await run('probe', ...flag, 'Integrations')).toBe(0);
+  const run = (...argv: string[]) => runCli({ name: 'kit-test', collection, argv });
+  const printed = (spy: MockInstance) => spy.mock.calls.map((args) => args.join(' ')).join('\n');
 
-      expect(written('Integrations')).toMatchObject({ name: 'Integrations', packable: false });
-    },
-  );
-
-  it('still takes the word after a string option as its value', async () => {
-    expect(await run('probe', '--label', 'Orders', 'Integrations')).toBe(0);
-
-    expect(written('Integrations')).toMatchObject({ name: 'Integrations', label: 'Orders' });
+  it('prints the schematics, with those of extended collections, for no schematic, --help or -h', async () => {
+    for (const argv of [[], ['--help'], ['-h']]) {
+      log.mockClear();
+      expect(await run(...argv)).toBe(0);
+      expect(printed(log)).toBe(collectionUsage);
+    }
   });
 
-  it('reads the boolean options of a schematic from a collection it extends', async () => {
-    const extended = join(collection, 'extended/collection.json');
-    const argv = ['probe', '--packable', 'Integrations'];
+  it("prints a schematic's arguments and options for --help after it, and writes nothing", async () => {
+    expect(await run('make', 'thing', '--help')).toBe(0);
 
-    expect(await runCli({ name: 'probe-schematics', collection: extended, argv })).toBe(0);
+    expect(printed(log)).toBe(makeUsage);
+    expect(readdirSync(root)).toEqual([]);
+  });
 
-    expect(written('Integrations')).toMatchObject({ name: 'Integrations', packable: true });
+  it('takes -h anywhere after the schematic, among other options', async () => {
+    expect(await run('make', '--force', '-h', 'thing', '--count', '2')).toBe(0);
+
+    expect(printed(log)).toBe(makeUsage);
+    expect(readdirSync(root)).toEqual([]);
+  });
+
+  it('prints the schematics and an error for --help after an unknown schematic', async () => {
+    expect(await run('nope', '--help')).toBe(1);
+
+    expect(printed(log)).toBe('');
+    expect(printed(error)).toContain(collectionUsage);
+    expect(printed(error)).toContain('Schematic "nope" not found');
+  });
+
+  it('runs the schematic without --help', async () => {
+    expect(await run('make', 'thing')).toBe(0);
+
+    expect(readFileSync(join(root, 'made.txt'), 'utf8')).toBe('thing\n');
+    expect(printed(log)).toBe('CREATE made.txt');
   });
 });
