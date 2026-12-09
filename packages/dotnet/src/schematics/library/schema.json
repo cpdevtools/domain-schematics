@@ -13,6 +13,10 @@
       "type": "boolean",
       "default": true,
       "description": "Whether the library is published as a NuGet package. --packable false for one only the workspace uses."
+    },
+    "description": {
+      "type": "string",
+      "description": "What the library is: the NuGet package's description and its package.json's."
     }
   }
 }
