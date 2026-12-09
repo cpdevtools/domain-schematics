@@ -14,7 +14,8 @@ pnpm exec dotnet-schematics init Acme.Orders   # the root namespace; inferred fr
 ```
 
 `dotnet-schematics <schematic> [<arg>...] [--<option> <value>...] [--dry-run]` runs a schematic at
-the workspace root; `dotnet-schematics --help` lists them.
+the workspace root; `dotnet-schematics --help` lists them, `dotnet-schematics <schematic> --help`
+prints a schematic's arguments and options.
 
 ## Layout
 
