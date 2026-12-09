@@ -132,6 +132,51 @@ describe('feature-component', () => {
     );
   });
 
+  it('a routed page on a domain without a featureset lists the new featureset in the app', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true }), tree);
+    const config = tree.readText('apps/web/src/app/app.config.ts');
+    expect(config).toContain("import { provideCartFeature } from '@acme/cart/provide';");
+    expect(config).toMatch(/providers: \[provideCartFeature\(\), provideRouter\(routes\)\]/);
+  });
+
+  it('a slot fill on a domain without a featureset lists the new featureset in the app', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(slot({ name: 'nav-item', domain: 'shell' }), tree);
+    tree = await run(
+      featureComponent({
+        name: 'cart-nav-item',
+        domain: 'cart',
+        slot: 'provideShellNavItem',
+        slotDomain: 'shell',
+      }),
+      tree,
+    );
+    expect(tree.readText('apps/web/src/app/app.config.ts')).toMatch(
+      /providers: \[provideCartFeature\(\), provideRouter\(routes\)\]/,
+    );
+  });
+
+  it('a domain that already has a featureset is not listed in the app again', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(featureset({ domain: 'cart' }), tree);
+    tree = await run(featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true }), tree);
+    tree = await run(featureComponent({ name: 'cart-page', domain: 'cart', routed: true }), tree);
+    const config = tree.readText('apps/web/src/app/app.config.ts');
+    expect(config.match(/provideCartFeature\(\)/g)).toHaveLength(1);
+    expect(config.match(/import \{ provideCartFeature \}/g)).toHaveLength(1);
+  });
+
+  it('--skip-apps leaves the apps alone when the featureset is new', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(
+      featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true, skipApps: true }),
+      tree,
+    );
+    expect(tree.exists('packages/cart/provide/provide-cart-feature.ts')).toBe(true);
+    expect(tree.readText('apps/web/src/app/app.config.ts')).not.toContain('provideCartFeature');
+  });
+
   it('a slot fill from a shared domain depends on it, without a uses line', async () => {
     let tree = await cartWorkspace();
     tree = await run(slot({ name: 'nav-item', domain: 'shell' }), tree);
