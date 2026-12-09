@@ -55,9 +55,14 @@ describe.skipIf(!HRS)('heroes-replay-stats replays step', () => {
       else if (status === 'A') added.push(from);
     }
     // The hand conversion made each section its own sub-module first (`ng g feature-component
-    // --routed` does the same): the barrels exist before the files move in.
-    for (const path of added) {
-      if (path.endsWith('/index.ts')) tree.create(path, show(AFTER, path));
+    // --routed` does the same): the barrels exist before the files move in. The layer barrels it
+    // edited list what moves in, too: `move` only imports through a barrel that exports the names.
+    const barrels = new Set<string>();
+    for (const path of [...added, ...modified]) {
+      if (!path.startsWith('packages/') || !path.endsWith('/index.ts')) continue;
+      barrels.add(path);
+      if (tree.exists(path)) tree.overwrite(path, show(AFTER, path));
+      else tree.create(path, show(AFTER, path));
     }
     expect(Object.keys(files).length).toBe(81);
 
@@ -68,7 +73,7 @@ describe.skipIf(!HRS)('heroes-replay-stats replays step', () => {
     const same: string[] = [];
     const differ: { path: string; missing: string[]; extra: string[] }[] = [];
     const compare = (path: string) => {
-      if (!path.endsWith('.ts') || !tree.exists(path)) return;
+      if (!path.endsWith('.ts') || !tree.exists(path) || barrels.has(path)) return;
       const expected = specifiers(show(AFTER, path));
       const actual = specifiers(tree.readText(path));
       const missing = expected.filter((s) => !actual.includes(s));

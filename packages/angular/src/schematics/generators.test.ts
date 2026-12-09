@@ -3,6 +3,7 @@ import { domain } from './domain';
 import { featureComponent } from './feature-component';
 import { featureset } from './featureset';
 import { layer } from './layer';
+import { publishable } from './publishable';
 import { slot } from './slot';
 import { store } from './store';
 import { storeFeature } from './store-feature';
@@ -34,6 +35,25 @@ describe('layer and testing', () => {
     await expect(run(layer({ domain: 'nope', name: 'ui' }), tree)).rejects.toThrow(
       /No domain "nope"/,
     );
+  });
+});
+
+describe('a nested packages folder', () => {
+  it('domain, layer and publishable find the domain under src/packages', async () => {
+    let tree = await fakeWorkspace({ packages: 'src/packages/' });
+    expect(readJsonFile(tree, 'package.json').domainPackages.packages).toBe('src/packages');
+    tree = await run(domain({ name: 'cart', layers: 'ui' }), tree);
+    tree = await run(layer({ domain: 'cart', name: 'model' }), tree);
+    expect(tree.readText('src/packages/cart/model/index.ts')).toBe('export {};\n');
+    expect(readJsonFile(tree, 'src/packages/cart/package.json').exports).toEqual({
+      '.': './index.ts',
+      './ui': './ui/index.ts',
+      './model': './model/index.ts',
+    });
+    expect(tree.readText('sheriff.config.ts')).toContain("cart: ['ui', 'model']");
+    tree = await run(publishable({ name: 'cart' }), tree);
+    expect(tree.exists('src/packages/cart/tsconfig.lib.json')).toBe(true);
+    expect(tree.exists('src/packages/cart/model/ng-package.json')).toBe(true);
   });
 });
 
@@ -129,6 +149,157 @@ describe('feature-component', () => {
     );
     expect(tree.readText('packages/shell/ui/index.ts')).toContain(
       "export * from './nav-item/nav-item.slot';",
+    );
+  });
+
+  it('a routed page on a domain without a featureset lists the new featureset in the app', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true }), tree);
+    const config = tree.readText('apps/web/src/app/app.config.ts');
+    expect(config).toContain("import { provideCartFeature } from '@acme/cart/provide';");
+    expect(config).toMatch(/providers: \[provideCartFeature\(\), provideRouter\(routes\)\]/);
+  });
+
+  it('a slot fill on a domain without a featureset lists the new featureset in the app', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(slot({ name: 'nav-item', domain: 'shell' }), tree);
+    tree = await run(
+      featureComponent({
+        name: 'cart-nav-item',
+        domain: 'cart',
+        slot: 'provideShellNavItem',
+        slotDomain: 'shell',
+      }),
+      tree,
+    );
+    expect(tree.readText('apps/web/src/app/app.config.ts')).toMatch(
+      /providers: \[provideCartFeature\(\), provideRouter\(routes\)\]/,
+    );
+  });
+
+  it('a domain that already has a featureset is not listed in the app again', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(featureset({ domain: 'cart' }), tree);
+    tree = await run(featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true }), tree);
+    tree = await run(featureComponent({ name: 'cart-page', domain: 'cart', routed: true }), tree);
+    const config = tree.readText('apps/web/src/app/app.config.ts');
+    expect(config.match(/provideCartFeature\(\)/g)).toHaveLength(1);
+    expect(config.match(/import \{ provideCartFeature \}/g)).toHaveLength(1);
+  });
+
+  it('--skip-apps leaves the apps alone when the featureset is new', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(
+      featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true, skipApps: true }),
+      tree,
+    );
+    expect(tree.exists('packages/cart/provide/provide-cart-feature.ts')).toBe(true);
+    expect(tree.readText('apps/web/src/app/app.config.ts')).not.toContain('provideCartFeature');
+  });
+
+  it('a slot fill from a shared domain depends on it, without a uses line', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(slot({ name: 'nav-item', domain: 'shell' }), tree);
+    tree = await run(
+      featureComponent({
+        name: 'cart-nav-item',
+        domain: 'cart',
+        slot: 'provideShellNavItem',
+        slotDomain: 'shell',
+      }),
+      tree,
+    );
+    expect(readJsonFile(tree, 'packages/cart/package.json').dependencies['@acme/shell']).toBe(
+      'workspace:*',
+    );
+    expect(
+      readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths['@acme/shell/*'],
+    ).toEqual(['../../packages/shell/*/index.ts']);
+    expect(tree.readText('sheriff.config.ts')).toContain(
+      'const uses: Record<string, readonly string[]> = {};',
+    );
+  });
+
+  it('a slot fill from a business domain declares the use', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(domain({ name: 'products', layers: 'provide,feature,ui,data,model' }), tree);
+    tree = await run(slot({ name: 'product-action', domain: 'products' }), tree);
+    tree = await run(
+      featureComponent({
+        name: 'add-to-cart',
+        domain: 'cart',
+        slot: 'provideProductsProductAction',
+        slotDomain: 'products',
+      }),
+      tree,
+    );
+    expect(tree.readText('packages/cart/provide/provide-cart-feature.ts')).toContain(
+      "import { provideProductsProductAction } from '@acme/products/ui';",
+    );
+    expect(tree.readText('sheriff.config.ts')).toContain("cart: ['products']");
+    expect(readJsonFile(tree, 'packages/cart/package.json').dependencies['@acme/products']).toBe(
+      'workspace:*',
+    );
+    expect(
+      readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths[
+        '@acme/products/*'
+      ],
+    ).toEqual(['../../packages/products/*/index.ts']);
+  });
+
+  it('a slot fill the domain rule forbids is refused', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(
+      domain({ name: 'products', layers: 'provide,feature,ui,data,model', deps: 'cart' }),
+      tree,
+    );
+    tree = await run(slot({ name: 'badge', domain: 'products' }), tree);
+    await expect(
+      run(
+        featureComponent({
+          name: 'product-badge',
+          domain: 'cart',
+          slot: 'provideProductsBadge',
+          slotDomain: 'products',
+        }),
+        tree,
+      ),
+    ).rejects.toThrow(/Filling provideProductsBadge makes cart import products: .*cycle/);
+    tree = await run(layer({ domain: 'shell', name: 'provide' }), tree);
+    tree = await run(slot({ name: 'header-item', domain: 'cart' }), tree);
+    await expect(
+      run(
+        featureComponent({
+          name: 'shell-header-item',
+          domain: 'shell',
+          slot: 'provideCartHeaderItem',
+          slotDomain: 'cart',
+        }),
+        tree,
+      ),
+    ).rejects.toThrow(/makes shell import cart: shell is a shared domain/);
+  });
+
+  it('a slot fill from its own domain adds no dependency', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(slot({ name: 'badge', domain: 'cart' }), tree);
+    tree = await run(
+      featureComponent({
+        name: 'cart-badge',
+        domain: 'cart',
+        slot: 'provideCartBadge',
+        slotDomain: 'cart',
+      }),
+      tree,
+    );
+    expect(tree.readText('packages/cart/provide/provide-cart-feature.ts')).toContain(
+      "import { provideCartBadge } from '../ui';",
+    );
+    expect(Object.keys(readJsonFile(tree, 'packages/cart/package.json').dependencies)).toEqual([
+      'tslib',
+    ]);
+    expect(tree.readText('sheriff.config.ts')).toContain(
+      'const uses: Record<string, readonly string[]> = {};',
     );
   });
 

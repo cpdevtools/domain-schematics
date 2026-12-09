@@ -7,7 +7,7 @@ import {
   type WorkspacePackage,
 } from './packages';
 import { ENTRY_POINTS } from './rules';
-import { packageName, type DomainPackagesConfig } from './workspace';
+import { normalizeFolder, packageName, type DomainPackagesConfig } from './workspace';
 
 /**
  * Adds `"./<entry>": "./<entry>/index.ts"` to a package's `exports`, keeping the entries in layer
@@ -130,7 +130,7 @@ export function appDirs(tree: Tree, ws: DomainPackagesConfig): string[] {
 /**
  * Wires a new workspace package into an app: the dependency, the spec tsconfig `paths` (so the test
  * build compiles it from source), and the dev server's `prebundle.exclude` in `angular.json` (so the
- * dev server compiles it from source too).
+ * dev server compiles it from source too): the app's own, else the app's project in the root one.
  */
 export function wireApp(
   tree: Tree,
@@ -156,28 +156,47 @@ export function wireApp(
       },
     );
   }
-  const angularPath = `${appDir}/angular.json`;
-  if (tree.exists(angularPath)) {
-    updateJson<{
-      projects?: Record<
-        string,
-        { architect?: Record<string, { options?: Record<string, unknown> }> }
-      >;
-    }>(tree, angularPath, (angular) => {
-      for (const project of Object.values(angular.projects ?? {})) {
-        const serve = project.architect?.serve;
-        if (!serve) continue;
-        serve.options ??= {};
-        const prebundle = (serve.options.prebundle ??= { exclude: [] }) as
-          { exclude?: string[] } | boolean;
-        if (typeof prebundle !== 'object') continue;
-        prebundle.exclude ??= [];
-        if (!prebundle.exclude.includes(pkg.name)) {
-          prebundle.exclude = [...prebundle.exclude, pkg.name].sort();
-        }
-      }
-    });
+  // The app's own `angular.json`; else the root one, where the app's project is the one whose
+  // `root` is the app's folder.
+  const own = `${appDir}/angular.json`;
+  if (tree.exists(own)) excludeFromPrebundle(tree, own, pkg.name, () => true);
+  else if (tree.exists('angular.json')) {
+    const root = normalizeFolder(appDir);
+    excludeFromPrebundle(
+      tree,
+      'angular.json',
+      pkg.name,
+      (project) => typeof project.root === 'string' && normalizeFolder(project.root) === root,
+    );
   }
+}
+
+interface AngularProject {
+  root?: string;
+  architect?: Record<string, { options?: Record<string, unknown> }>;
+}
+
+/** Adds a package to the dev server's `prebundle.exclude` of the projects of an `angular.json`. */
+function excludeFromPrebundle(
+  tree: Tree,
+  angularPath: string,
+  name: string,
+  isApp: (project: AngularProject) => boolean,
+): void {
+  updateJson<{ projects?: Record<string, AngularProject> }>(tree, angularPath, (angular) => {
+    for (const project of Object.values(angular.projects ?? {})) {
+      const serve = project.architect?.serve;
+      if (!serve || !isApp(project)) continue;
+      serve.options ??= {};
+      const prebundle = (serve.options.prebundle ??= { exclude: [] }) as
+        { exclude?: string[] } | boolean;
+      if (typeof prebundle !== 'object') continue;
+      prebundle.exclude ??= [];
+      if (!prebundle.exclude.includes(name)) {
+        prebundle.exclude = [...prebundle.exclude, name].sort();
+      }
+    }
+  });
 }
 
 /** `wireApp` for every app in the workspace. */

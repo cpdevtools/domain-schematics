@@ -2,7 +2,12 @@ import type { Tree } from '@angular-devkit/schematics';
 import { parseWorkspacePatterns } from '@cpdevtools/ts-dev-utilities/project';
 import { readJsonIfExists } from '@cpdevtools/schematics-kit';
 import { ENTRY_POINTS, isEntryPoint, type EntryPoint } from './rules';
-import { nameOfPackage, type DomainPackagesConfig } from './workspace';
+import {
+  isInFolder,
+  nameOfPackage,
+  normalizeFolder,
+  type DomainPackagesConfig,
+} from './workspace';
 
 /** A `package.json` as the schematics read it. */
 export interface PackageJson {
@@ -61,10 +66,8 @@ function describe(
   publishable: boolean,
 ): WorkspacePackage {
   const name = packageJson.name!;
-  const top = dir.split('/')[0];
   const shortName = nameOfPackage(ws, name);
-  const kind: PackageKind =
-    top === ws.packages ? 'domain' : top === ws.libs ? 'lib' : top === ws.apps ? 'app' : 'other';
+  const kind = kindOfDir(ws, dir);
   const entryPoints = Object.keys(packageJson.exports ?? {})
     .map((key) => key.replace(/^\.\//, ''))
     .filter(isEntryPoint)
@@ -79,6 +82,28 @@ function describe(
     publishable,
     packageJson,
   };
+}
+
+/**
+ * What a package is, from the configured folder it sits in. The folders may be nested
+ * (`src/packages`); when one holds another, the deeper one decides.
+ */
+function kindOfDir(ws: DomainPackagesConfig, dir: string): PackageKind {
+  const folders: [PackageKind, string][] = [
+    ['domain', ws.packages],
+    ['lib', ws.libs],
+    ['app', ws.apps],
+  ];
+  let kind: PackageKind = 'other';
+  let depth = -1;
+  for (const [candidate, folder] of folders) {
+    const length = normalizeFolder(folder).length;
+    if (isInFolder(dir, folder) && length > depth) {
+      kind = candidate;
+      depth = length;
+    }
+  }
+  return kind;
 }
 
 /** The package.json paths a set of `<dir glob>/package.json` patterns match in the tree. */
