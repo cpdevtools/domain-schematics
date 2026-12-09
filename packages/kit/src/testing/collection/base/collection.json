@@ -1,0 +1,10 @@
+{
+  "$schema": "../../../../node_modules/@angular-devkit/schematics/collection-schema.json",
+  "schematics": {
+    "make": {
+      "description": "Writes made.txt.",
+      "factory": "./make/index.cjs#make",
+      "schema": "./make/schema.json"
+    }
+  }
+}
