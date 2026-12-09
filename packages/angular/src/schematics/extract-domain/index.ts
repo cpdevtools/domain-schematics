@@ -32,20 +32,23 @@ export function extractDomain(options: ExtractDomainOptions): Rule {
       const { dir } = createDomain(tree, { ...options, layers: [...layers] });
       const target = `${dir}/${layer}`;
       const plan = planFromOptions(tree, { from, to: target });
-      const report = performMove(tree, plan);
-      // What moved in becomes the layer's public surface, for the imports that reached into it.
+      // What moves in becomes the layer's public surface, for the imports that reached into it.
+      // Listed before the move, so the move rewrites those imports to the layer's entry point.
       const barrel = `${target}/index.ts`;
-      for (const to of Object.values(plan.files)) {
+      const incoming = new Set(Object.values(plan.files));
+      for (const to of incoming) {
         if (!isSourceFile(to) || to.endsWith('.spec.ts') || to.endsWith('.worker.ts')) continue;
         const rel = posix.relative(target, to);
         if (rel === 'index.ts') continue;
         const folder = posix.dirname(rel);
-        if (folder !== '.' && tree.exists(`${target}/${folder}/index.ts`)) {
+        const subBarrel = `${target}/${folder}/index.ts`;
+        if (folder !== '.' && (incoming.has(subBarrel) || tree.exists(subBarrel))) {
           addExport(tree, barrel, `./${folder.split('/')[0]}`);
         } else {
           addExport(tree, barrel, `./${rel.replace(/\.(m|c)?ts$/, '')}`);
         }
       }
+      const report = performMove(tree, plan);
       context.logger.info(
         `Moved ${report.moved.length} file(s) into ${target}; rewrote ${report.rewrites.length} import(s).`,
       );

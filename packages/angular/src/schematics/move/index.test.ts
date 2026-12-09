@@ -80,7 +80,78 @@ export const service = ReplayService;
   return tree;
 }
 
+/**
+ * An app as it was before Sheriff: home deep-imports files of shared, whose barrel exports only
+ * some of them (through `export *` chains and a named re-export).
+ */
+async function deepImports(): Promise<Tree> {
+  const tree = await fakeWorkspace();
+  tree.create(
+    'apps/web/src/app/shared/index.ts',
+    "export * from './a';\nexport { C, type CKind } from './c';\n",
+  );
+  tree.create('apps/web/src/app/shared/a.ts', "export * from './more';\nexport const A = 1;\n");
+  tree.create('apps/web/src/app/shared/more.ts', 'export const More = 2;\n');
+  tree.create(
+    'apps/web/src/app/shared/b.ts',
+    "export const B = 3;\nexport type BKind = 'b';\nexport default B;\n",
+  );
+  tree.create(
+    'apps/web/src/app/shared/c.ts',
+    "export const C = 4;\nexport type CKind = 'c';\nexport const NotC = 5;\n",
+  );
+  tree.create(
+    'apps/web/src/app/home/home.ts',
+    `import '../shared/b';
+import '../shared/more';
+import { B } from '../shared/b';
+import type { BKind } from '../shared/b';
+import Bee from '../shared/b';
+import * as bits from '../shared/b';
+import { A } from '../shared/a';
+import { More } from '../shared/more';
+import { C, NotC, type CKind } from '../shared/c';
+
+export const all = [A, B, Bee, bits, C, More, NotC];
+export const kinds: [BKind, CKind] = ['b', 'c'];
+export const load = () => import('../shared/b');
+`,
+  );
+  tree.create('apps/web/src/app/other.ts', 'export const other = 0;\n');
+  return tree;
+}
+
 describe('move', () => {
+  it('leaves an import alone when the barrel it would go through does not export its names', async () => {
+    const tree = await deepImports();
+    performMove(tree, {
+      files: { 'apps/web/src/app/other.ts': 'apps/web/src/app/misc/other.ts' },
+      symbols: [],
+    });
+    const home = tree.readText('apps/web/src/app/home/home.ts');
+    expect(home).toContain("import '../shared/b';");
+    expect(home).toContain("import { B } from '../shared/b';");
+    expect(home).toContain("import type { BKind } from '../shared/b';");
+    expect(home).toContain("import Bee from '../shared/b';");
+    expect(home).toContain("import * as bits from '../shared/b';");
+    expect(home).toContain("import('../shared/b')");
+  });
+
+  it('still rewrites an import to the barrel when the barrel exports every name, splitting off the rest', async () => {
+    const tree = await deepImports();
+    performMove(tree, {
+      files: { 'apps/web/src/app/other.ts': 'apps/web/src/app/misc/other.ts' },
+      symbols: [],
+    });
+    const home = tree.readText('apps/web/src/app/home/home.ts');
+    expect(home).toContain("import '../shared';");
+    expect(home).toContain("import { A } from '../shared';");
+    expect(home).toContain("import { More } from '../shared';");
+    expect(home).toContain(
+      "import { C, type CKind } from '../shared';\nimport { NotC } from '../shared/c';",
+    );
+  });
+
   it('moves a symbol to another layer and repoints every importer, splitting statements', async () => {
     const tree = await layered();
     const report = performMove(tree, {
