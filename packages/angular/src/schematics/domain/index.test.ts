@@ -54,6 +54,32 @@ describe('domain', () => {
     expect(tree.readText('packages/cart/eslint.config.mjs')).toContain("prefix: 'acme'");
   });
 
+  it('wires an app whose project is in the root angular.json, apps and packages under src', async () => {
+    const tree = await run(
+      domain({ name: 'cart', layers: 'ui,model' }),
+      await fakeWorkspace({
+        apps: 'src/apps',
+        packages: 'src/packages',
+        libs: 'src/libs',
+        rootAngularJson: true,
+      }),
+    );
+    expect(readJsonFile(tree, 'tsconfig.json').compilerOptions.paths['@acme/cart']).toEqual([
+      './src/packages/cart/index.ts',
+    ]);
+    expect(readJsonFile(tree, 'src/apps/web/package.json').dependencies['@acme/cart']).toBe(
+      'workspace:*',
+    );
+    expect(
+      readJsonFile(tree, 'src/apps/web/tsconfig.spec.json').compilerOptions.paths['@acme/cart/*'],
+    ).toEqual(['../../../src/packages/cart/*/index.ts']);
+    expect(
+      readJsonFile(tree, 'angular.json').projects.web.architect.serve.options.prebundle.exclude,
+    ).toEqual(['@acme/cart']);
+    expect(tree.exists('src/apps/web/angular.json')).toBe(false);
+    expect(tree.readText('sheriff.config.ts')).toContain("web: 'src/apps/web/src/main.ts'");
+  });
+
   it('declares uses, shared, and the spec paths of the closure', async () => {
     let tree = await fakeWorkspace();
     tree = await run(domain({ name: 'common', layers: 'ui,model', shared: true }), tree);

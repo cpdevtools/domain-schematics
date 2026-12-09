@@ -44,6 +44,13 @@ prefix comes from an app's `angular.json`. The folders are `apps`, `packages` an
 `domainPackages` block as it is, except for the options passed. Every app and package
 `tsconfig.json` must extend the root one, so Sheriff finds its config through the `extends` chain.
 
+The folders (`--apps`, `--packages`, `--libs`; `apps`, `packages` and `libs` by default) may be
+nested, such as `src/apps` and `src/packages`; a leading `./` or a trailing slash is dropped. The
+schematics find the packages through `pnpm-workspace.yaml`, so it must list each folder's packages
+(`src/packages/*`). An app's project may sit in the app's own `angular.json` or in one at the root
+holding every project: there the app's project is the one whose `root` is the app's folder
+(`src/apps/web`), and that is where a new package's `prebundle.exclude` entry goes.
+
 ## The schematics
 
 Every schematic adds what it creates to the layer's `index.ts`, refuses a placement the rules

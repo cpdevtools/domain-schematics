@@ -5,6 +5,7 @@ import {
   DEFAULT_CONFIG,
   appDirs,
   generateFiles,
+  normalizeFolder,
   readJsonIfExists,
   readSheriffConfig,
   updateJson,
@@ -78,9 +79,9 @@ function resolveConfig(tree: Tree, options: NgAddOptions): DomainPackagesConfig 
     ...existing,
     scope: existing.scope ?? '',
     prefix: existing.prefix ?? '',
-    apps: options.apps ?? existing.apps ?? DEFAULT_CONFIG.apps,
-    packages: options.packages ?? existing.packages ?? DEFAULT_CONFIG.packages,
-    libs: options.libs ?? existing.libs ?? DEFAULT_CONFIG.libs,
+    apps: normalizeFolder(options.apps ?? existing.apps ?? DEFAULT_CONFIG.apps),
+    packages: normalizeFolder(options.packages ?? existing.packages ?? DEFAULT_CONFIG.packages),
+    libs: normalizeFolder(options.libs ?? existing.libs ?? DEFAULT_CONFIG.libs),
   };
   const scope = options.scope ?? existing.scope ?? inferScope(tree, base, root);
   const prefix = options.prefix ?? existing.prefix ?? inferPrefix(tree, base);

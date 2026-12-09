@@ -3,6 +3,7 @@ import { domain } from './domain';
 import { featureComponent } from './feature-component';
 import { featureset } from './featureset';
 import { layer } from './layer';
+import { publishable } from './publishable';
 import { slot } from './slot';
 import { store } from './store';
 import { storeFeature } from './store-feature';
@@ -34,6 +35,25 @@ describe('layer and testing', () => {
     await expect(run(layer({ domain: 'nope', name: 'ui' }), tree)).rejects.toThrow(
       /No domain "nope"/,
     );
+  });
+});
+
+describe('a nested packages folder', () => {
+  it('domain, layer and publishable find the domain under src/packages', async () => {
+    let tree = await fakeWorkspace({ packages: 'src/packages/' });
+    expect(readJsonFile(tree, 'package.json').domainPackages.packages).toBe('src/packages');
+    tree = await run(domain({ name: 'cart', layers: 'ui' }), tree);
+    tree = await run(layer({ domain: 'cart', name: 'model' }), tree);
+    expect(tree.readText('src/packages/cart/model/index.ts')).toBe('export {};\n');
+    expect(readJsonFile(tree, 'src/packages/cart/package.json').exports).toEqual({
+      '.': './index.ts',
+      './ui': './ui/index.ts',
+      './model': './model/index.ts',
+    });
+    expect(tree.readText('sheriff.config.ts')).toContain("cart: ['ui', 'model']");
+    tree = await run(publishable({ name: 'cart' }), tree);
+    expect(tree.exists('src/packages/cart/tsconfig.lib.json')).toBe(true);
+    expect(tree.exists('src/packages/cart/model/ng-package.json')).toBe(true);
   });
 });
 

@@ -50,6 +50,30 @@ describe('ng add', () => {
     expect(config.prefix).toBe('hrs');
   });
 
+  it('infers the scope from packages in nested folders, and writes the folders without a trailing slash', async () => {
+    const tree = await fakeWorkspace({ installed: false, apps: 'src/apps' });
+    tree.create(
+      'src/packages/common/package.json',
+      JSON.stringify({ name: '@myrddraall/heroes-replay-stats-common' }),
+    );
+    tree.create(
+      'src/libs/signals/package.json',
+      JSON.stringify({ name: '@myrddraall/heroes-replay-stats-signals' }),
+    );
+    tree.overwrite(
+      'pnpm-workspace.yaml',
+      "packages:\n  - 'src/apps/*'\n  - 'src/libs/*'\n  - 'src/packages/*'\n",
+    );
+    const result = await run(
+      ngAdd({ packages: 'src/packages/', libs: './src/libs', skipInstall: true }),
+      tree,
+    );
+    const config = readJsonFile(result, 'package.json').domainPackages;
+    expect(config.scope).toBe('@myrddraall/heroes-replay-stats-');
+    expect(config.packages).toBe('src/packages');
+    expect(config.libs).toBe('src/libs');
+  });
+
   it('uses the default folders when neither an option nor the config names them', async () => {
     const tree = await runSchematic(
       'ng-add',

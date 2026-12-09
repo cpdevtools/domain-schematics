@@ -10,11 +10,11 @@ export interface DomainPackagesConfig {
   readonly scope: string;
   /** The selector prefix of the workspace's components and directives. */
   readonly prefix: string;
-  /** The folder holding the apps (`apps`). */
+  /** The folder holding the apps (`apps`, or nested: `src/apps`). */
   readonly apps: string;
-  /** The folder holding the domain packages (`packages`). */
+  /** The folder holding the domain packages (`packages`, or nested: `src/packages`). */
   readonly packages: string;
-  /** The folder holding the simple libraries (`libs`). */
+  /** The folder holding the simple libraries (`libs`, or nested: `src/libs`). */
   readonly libs: string;
   /** Sheriff's config file, relative to the root (`sheriff.config.ts`). */
   readonly sheriffConfig: string;
@@ -48,13 +48,32 @@ export function workspace(tree: Tree): Workspace {
       `No "${CONFIG_KEY}" config in the root package.json. Run \`ng add @cpdevtools/angular-schematics\` first.`,
     );
   }
+  const merged = { ...DEFAULT_CONFIG, prefix: 'app', ...config };
   return {
-    ...DEFAULT_CONFIG,
-    prefix: 'app',
-    ...config,
+    ...merged,
     scope: config.scope,
+    apps: normalizeFolder(merged.apps),
+    packages: normalizeFolder(merged.packages),
+    libs: normalizeFolder(merged.libs),
     rootPackageJson,
   };
+}
+
+/**
+ * A folder as the config names it (`src/packages/`, `./libs`), as the schematics use it: relative
+ * to the root, `/`-separated, without a leading `./` or a trailing slash.
+ */
+export function normalizeFolder(folder: string): string {
+  return folder
+    .replace(/\\/g, '/')
+    .replace(/^(\.?\/)+/, '')
+    .replace(/\/+$/, '');
+}
+
+/** Whether a path relative to the root is inside a folder (at any depth), the folder normalized. */
+export function isInFolder(path: string, folder: string): boolean {
+  const dir = normalizeFolder(folder);
+  return dir !== '' && path.startsWith(`${dir}/`);
 }
 
 /** The package name of a domain or a simple library. */
