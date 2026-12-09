@@ -20,7 +20,7 @@ import {
   type EntryPoint,
   type ModuleType,
 } from './rules';
-import type { DomainPackagesConfig } from './workspace';
+import { isInFolder, normalizeFolder, type DomainPackagesConfig } from './workspace';
 
 /** The module (Sheriff's unit) a file belongs to. */
 export interface ModuleInfo {
@@ -173,7 +173,8 @@ export function entryPointSpecifier(tree: Tree, toModule: ModuleInfo, toPath: st
   return best ? `${pkg.name}/${best.key.replace(/^\.\//, '')}` : pkg.name;
 }
 
-function relativeFile(from: string, to: string): string {
+/** The relative specifier of a file from another (`./x`, `../y`, a folder for its `index.ts`). */
+export function relativeFile(from: string, to: string): string {
   let rel = posix.relative(posix.dirname(from), to).replace(SOURCE_EXT, '');
   if (rel.endsWith('/index')) rel = rel.slice(0, -'/index'.length);
   if (rel === 'index') rel = '.';
@@ -224,10 +225,16 @@ export function loadTsWorkspace(files: WorkspaceFiles): TsWorkspace {
     },
   });
   const snapshot = new Map<string, string>();
+  // The three folders, and every workspace package outside them (a `legacy/*` folder in
+  // `pnpm-workspace.yaml`), so a move repoints the imports there too.
   const roots = [files.ws.apps, files.ws.packages, files.ws.libs];
+  for (const pkg of files.packages) {
+    if (!roots.some((root) => pkg.dir === normalizeFolder(root) || isInFolder(pkg.dir, root))) {
+      roots.push(pkg.dir);
+    }
+  }
   for (const root of roots) {
-    files.tree.getDir(root).visit((path) => {
-      if (!isSourceFile(path)) return;
+    visitSources(files.tree, root, (path) => {
       const clean = cleanPath(path);
       const text = files.tree.readText(path);
       snapshot.set(clean, text);
@@ -235,6 +242,21 @@ export function loadTsWorkspace(files: WorkspaceFiles): TsWorkspace {
     });
   }
   return { ...files, project, snapshot };
+}
+
+/** Folders never searched for sources: installs (pnpm links loop back into the workspace) and builds. */
+const SKIPPED_DIRS = new Set(['node_modules', 'dist']);
+
+/** Calls `visit` for each TypeScript source under `dir`, without descending into `SKIPPED_DIRS`. */
+function visitSources(tree: Tree, dir: string, visit: (path: string) => void): void {
+  const entry = tree.getDir(dir);
+  for (const file of entry.subfiles) {
+    const path = `${entry.path}/${file}`;
+    if (isSourceFile(path)) visit(path);
+  }
+  for (const sub of entry.subdirs) {
+    if (!SKIPPED_DIRS.has(sub)) visitSources(tree, `${entry.path}/${sub}`, visit);
+  }
 }
 
 /**
@@ -347,6 +369,11 @@ export interface ImportRewrite {
 export interface NormalizeOptions {
   /** Where a name that no longer resolves through its old barrel now lives (a moved symbol). */
   readonly movedSymbols?: ReadonlyMap<string, SourceFile>;
+  /**
+   * Only these import declarations and dynamic `import()` calls (the ones a move touched); every one
+   * when absent. A dynamic import named here is rewritten even when it isn't relative (a path alias).
+   */
+  readonly only?: ReadonlySet<Node>;
 }
 
 /**
@@ -387,6 +414,7 @@ export function normalizeImports(
     return true;
   };
   for (const decl of file.getImportDeclarations()) {
+    if (options.only && !options.only.has(decl)) continue;
     const target = resolvedWorkspaceFile(decl);
     if (!target) continue;
     const current = decl.getModuleSpecifierValue();
@@ -415,7 +443,11 @@ export function normalizeImports(
       const name = spec.getName();
       const resolved = resolveNamedImport(spec);
       const declFile = resolved?.file ?? options.movedSymbols?.get(name);
-      let specifier = importSpecifier(tsws, fromPath, cleanPath((declFile ?? target).getFilePath()));
+      let specifier = importSpecifier(
+        tsws,
+        fromPath,
+        cleanPath((declFile ?? target).getFilePath()),
+      );
       // Not exported there: the import keeps its path, or names the declaring file if the path
       // lost the name (a moved symbol its old barrel no longer exports).
       if (specifier !== current && !provides(specifier, name, declFile)) {
@@ -452,8 +484,9 @@ export function normalizeImports(
     if (call.getExpression().getKind() !== SyntaxKind.ImportKeyword) continue;
     const arg = call.getArguments()[0];
     if (!arg || !Node.isStringLiteral(arg)) continue;
+    if (options.only && !options.only.has(call)) continue;
     const current = arg.getLiteralText();
-    if (!current.startsWith('.')) continue;
+    if (!current.startsWith('.') && !options.only) continue;
     const resolved = resolveImport(tsws, fromPath, current);
     if (!resolved) continue;
     const specifier = importSpecifier(tsws, fromPath, resolved);
