@@ -61,14 +61,14 @@ export function moduleOf(files: WorkspaceFiles, path: string): ModuleInfo {
   const pkg = packageOfPath(files.packages, file);
   const dir = posix.dirname(file);
   if (!pkg) {
-    return { dir: barrelDir(files.tree, dir, undefined) ?? dir, type: 'app' };
+    return { dir: barrelDir(files, dir, undefined) ?? dir, type: 'app' };
   }
   const inside = file.slice(pkg.dir.length + 1);
   const [first] = inside.split('/');
   if (pkg.kind === 'domain') {
     if (isEntryPoint(first) && inside.includes('/')) {
       const layerDir = `${pkg.dir}/${first}`;
-      const moduleDir = barrelDir(files.tree, dir, layerDir) ?? layerDir;
+      const moduleDir = barrelDir(files, dir, layerDir) ?? layerDir;
       return {
         dir: moduleDir,
         type: first,
@@ -80,21 +80,38 @@ export function moduleOf(files: WorkspaceFiles, path: string): ModuleInfo {
     return { dir: pkg.dir, type: 'main', package: pkg, domain: pkg.shortName };
   }
   if (pkg.kind === 'lib') {
-    return { dir: barrelDir(files.tree, dir, pkg.dir) ?? pkg.dir, type: 'lib', package: pkg };
+    return { dir: barrelDir(files, dir, pkg.dir) ?? pkg.dir, type: 'lib', package: pkg };
   }
-  return { dir: barrelDir(files.tree, dir, pkg.dir) ?? pkg.dir, type: 'app', package: pkg };
+  return { dir: barrelDir(files, dir, pkg.dir) ?? pkg.dir, type: 'app', package: pkg };
 }
 
 /** The nearest folder from `dir` up to `stopAt` (inclusive) holding an `index.ts`. */
-function barrelDir(tree: Tree, dir: string, stopAt: string | undefined): string | undefined {
+function barrelDir(
+  files: WorkspaceFiles,
+  dir: string,
+  stopAt: string | undefined,
+): string | undefined {
   let current = dir;
   for (;;) {
-    if (tree.exists(`${current}/index.ts`)) return current;
+    if (sourceExists(files, `${current}/index.ts`)) return current;
     if (current === stopAt || current === '.' || current === '' || !current.includes('/')) {
       return current === stopAt && stopAt !== undefined ? stopAt : undefined;
     }
     current = posix.dirname(current);
   }
+}
+
+/**
+ * Whether a source exists. A ts-morph project decides for the sources it loaded or holds: a move
+ * changes them there, and the tree sees it only once the project is committed.
+ */
+function sourceExists(files: WorkspaceFiles, path: string): boolean {
+  if ('project' in files) {
+    const { project, snapshot } = files as TsWorkspace;
+    if (project.getSourceFile('/' + path)) return true;
+    if (snapshot.has(path)) return false;
+  }
+  return files.tree.exists(path);
 }
 
 /**
