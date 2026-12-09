@@ -1,0 +1,10 @@
+# Nothing may write a dev-local path into a committed file: the dev-link overlay never touches
+# lockfiles or manifests, so an absolute file: path is a leftover from an older tool. Regenerate
+# the lockfile with a plain `pnpm install` (or fix the manifest) and commit again.
+if git ls-files -z pnpm-lock.yaml package.json '*/package.json' | xargs -0 -r grep -l 'file:/' 2>/dev/null | grep -q .; then
+  echo "pre-commit FAILED: absolute file: path in lockfile or manifest (dev-local leak)" >&2
+  exit 1
+fi
+
+syncpack format
+git add -u

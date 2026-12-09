@@ -1,0 +1,8 @@
+# Pinned dependency versions enforced across the workspace.
+# `pnpm check` validates and `pnpm fix` applies these versions.
+npm:
+<% for (const [name, version] of npmDeps) { %>  '<%= name %>': '<%= version %>'
+<% } %>
+github-actions:
+<% for (const [name, version] of actions) { %>  <%= name %>: <%= version %>
+<% } %>

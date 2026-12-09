@@ -1,0 +1,22 @@
+{
+  "$schema": "http://json-schema.org/schema",
+  "$id": "CpdevtoolsGitFlowGitHub",
+  "title": "Put the repo on GitHub as git-flow needs it",
+  "type": "object",
+  "properties": {
+    "repo": {
+      "type": "string",
+      "description": "The GitHub repo's name, e.g. orders. Default: the root package.json's repository, then its name without the scope, then the folder's name.",
+      "$default": { "$source": "argv", "index": 0 }
+    },
+    "owner": {
+      "type": "string",
+      "description": "The GitHub user or organization. Default: the root package.json's repository."
+    },
+    "visibility": {
+      "type": "string",
+      "enum": ["private", "internal", "public"],
+      "description": "The visibility of a repo it creates; an existing repo keeps its own. Default: private."
+    }
+  }
+}
