@@ -21,15 +21,28 @@ export interface FakeWorkspaceOptions {
   prefix?: string;
   /** Run `ng add` on it (default true). */
   installed?: boolean;
+  /** The folders, as `ng add` is given them (default `apps`, `packages`, `libs`). */
+  apps?: string;
+  packages?: string;
+  libs?: string;
+  /** The app's project in one `angular.json` at the root, instead of one in the app's folder. */
+  rootAngularJson?: boolean;
 }
 
 /**
- * A pnpm workspace with one Angular app (`apps/web`), as `ng new` plus the workspace files leave
- * it, before any domain package exists.
+ * A pnpm workspace with one Angular app (`apps/web`, or `web` in the given apps folder), as
+ * `ng new` plus the workspace files leave it, before any domain package exists.
  */
 export async function fakeWorkspace(options: FakeWorkspaceOptions = {}): Promise<Tree> {
   const scope = options.scope ?? '@acme/';
   const prefix = options.prefix ?? 'acme';
+  const folder = (dir: string | undefined, fallback: string) =>
+    (dir ?? fallback).replace(/\/+$/, '');
+  const apps = folder(options.apps, 'apps');
+  const packages = folder(options.packages, 'packages');
+  const libs = folder(options.libs, 'libs');
+  const app = `${apps}/web`;
+  const up = '../'.repeat(app.split('/').length);
   const tree = new HostTree();
   const json = (value: unknown) => JSON.stringify(value, null, 2) + '\n';
   tree.create(
@@ -48,7 +61,10 @@ export async function fakeWorkspace(options: FakeWorkspaceOptions = {}): Promise
       type: 'module',
     }),
   );
-  tree.create('pnpm-workspace.yaml', "packages:\n  - 'apps/*'\n  - 'libs/*'\n  - 'packages/*'\n");
+  tree.create(
+    'pnpm-workspace.yaml',
+    `packages:\n  - '${apps}/*'\n  - '${libs}/*'\n  - '${packages}/*'\n`,
+  );
   tree.create(
     'tsconfig.json',
     `{
@@ -58,12 +74,12 @@ export async function fakeWorkspace(options: FakeWorkspaceOptions = {}): Promise
     "strict": true,
     "paths": {}
   },
-  "exclude": ["node_modules", "dist", "packages"]
+  "exclude": ["node_modules", "dist", "${packages}"]
 }
 `,
   );
   tree.create(
-    'apps/web/package.json',
+    `${app}/package.json`,
     json({
       name: `${scope}web`,
       version: '0.0.0-MAIN',
@@ -89,21 +105,23 @@ export async function fakeWorkspace(options: FakeWorkspaceOptions = {}): Promise
       },
     }),
   );
+  // In the app's folder its paths are relative to it; at the root they name the app's folder.
+  const at = options.rootAngularJson ? `${app}/` : '';
   tree.create(
-    'apps/web/angular.json',
+    options.rootAngularJson ? 'angular.json' : `${app}/angular.json`,
     json({
       version: 1,
       cli: { packageManager: 'pnpm' },
       projects: {
         web: {
           projectType: 'application',
-          root: '',
-          sourceRoot: 'src',
+          root: options.rootAngularJson ? app : '',
+          sourceRoot: `${at}src`,
           prefix,
           architect: {
             build: {
               builder: '@angular/build:application',
-              options: { browser: 'src/main.ts', tsConfig: 'tsconfig.app.json' },
+              options: { browser: `${at}src/main.ts`, tsConfig: `${at}tsconfig.app.json` },
             },
             serve: {
               builder: '@angular/build:dev-server',
@@ -115,17 +133,17 @@ export async function fakeWorkspace(options: FakeWorkspaceOptions = {}): Promise
       },
     }),
   );
-  tree.create('apps/web/tsconfig.json', json({ extends: '../../tsconfig.json', files: [] }));
+  tree.create(`${app}/tsconfig.json`, json({ extends: `${up}tsconfig.json`, files: [] }));
   tree.create(
-    'apps/web/tsconfig.spec.json',
+    `${app}/tsconfig.spec.json`,
     json({ extends: './tsconfig.json', compilerOptions: { paths: {} } }),
   );
   tree.create(
-    'apps/web/src/main.ts',
+    `${app}/src/main.ts`,
     "import { bootstrapApplication } from '@angular/platform-browser';\n",
   );
   tree.create(
-    'apps/web/src/app/app.config.ts',
+    `${app}/src/app/app.config.ts`,
     `import { type ApplicationConfig } from '@angular/core';
 import { provideRouter } from '@angular/router';
 import { routes } from './app.routes';
@@ -136,12 +154,22 @@ export const appConfig: ApplicationConfig = {
 `,
   );
   tree.create(
-    'apps/web/src/app/app.routes.ts',
+    `${app}/src/app/app.routes.ts`,
     "import type { Routes } from '@angular/router';\n\nexport const routes: Routes = [];\n",
   );
   tree.create('.prettierrc', json({ singleQuote: true, printWidth: 100 }));
   if (options.installed === false) return tree;
-  return run(ngAdd({ scope, prefix, skipInstall: true }), tree);
+  return run(
+    ngAdd({
+      scope,
+      prefix,
+      apps: options.apps,
+      packages: options.packages,
+      libs: options.libs,
+      skipInstall: true,
+    }),
+    tree,
+  );
 }
 
 /** The tree's files under a folder, sorted, without the leading slash. */
