@@ -197,6 +197,112 @@ describe('feature-component', () => {
     expect(tree.readText('apps/web/src/app/app.config.ts')).not.toContain('provideCartFeature');
   });
 
+  it('a slot fill from a shared domain depends on it, without a uses line', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(slot({ name: 'nav-item', domain: 'shell' }), tree);
+    tree = await run(
+      featureComponent({
+        name: 'cart-nav-item',
+        domain: 'cart',
+        slot: 'provideShellNavItem',
+        slotDomain: 'shell',
+      }),
+      tree,
+    );
+    expect(readJsonFile(tree, 'packages/cart/package.json').dependencies['@acme/shell']).toBe(
+      'workspace:*',
+    );
+    expect(
+      readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths['@acme/shell/*'],
+    ).toEqual(['../../packages/shell/*/index.ts']);
+    expect(tree.readText('sheriff.config.ts')).toContain(
+      'const uses: Record<string, readonly string[]> = {};',
+    );
+  });
+
+  it('a slot fill from a business domain declares the use', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(domain({ name: 'products', layers: 'provide,feature,ui,data,model' }), tree);
+    tree = await run(slot({ name: 'product-action', domain: 'products' }), tree);
+    tree = await run(
+      featureComponent({
+        name: 'add-to-cart',
+        domain: 'cart',
+        slot: 'provideProductsProductAction',
+        slotDomain: 'products',
+      }),
+      tree,
+    );
+    expect(tree.readText('packages/cart/provide/provide-cart-feature.ts')).toContain(
+      "import { provideProductsProductAction } from '@acme/products/ui';",
+    );
+    expect(tree.readText('sheriff.config.ts')).toContain("cart: ['products']");
+    expect(readJsonFile(tree, 'packages/cart/package.json').dependencies['@acme/products']).toBe(
+      'workspace:*',
+    );
+    expect(
+      readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths[
+        '@acme/products/*'
+      ],
+    ).toEqual(['../../packages/products/*/index.ts']);
+  });
+
+  it('a slot fill the domain rule forbids is refused', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(
+      domain({ name: 'products', layers: 'provide,feature,ui,data,model', deps: 'cart' }),
+      tree,
+    );
+    tree = await run(slot({ name: 'badge', domain: 'products' }), tree);
+    await expect(
+      run(
+        featureComponent({
+          name: 'product-badge',
+          domain: 'cart',
+          slot: 'provideProductsBadge',
+          slotDomain: 'products',
+        }),
+        tree,
+      ),
+    ).rejects.toThrow(/Filling provideProductsBadge makes cart import products: .*cycle/);
+    tree = await run(layer({ domain: 'shell', name: 'provide' }), tree);
+    tree = await run(slot({ name: 'header-item', domain: 'cart' }), tree);
+    await expect(
+      run(
+        featureComponent({
+          name: 'shell-header-item',
+          domain: 'shell',
+          slot: 'provideCartHeaderItem',
+          slotDomain: 'cart',
+        }),
+        tree,
+      ),
+    ).rejects.toThrow(/makes shell import cart: shell is a shared domain/);
+  });
+
+  it('a slot fill from its own domain adds no dependency', async () => {
+    let tree = await cartWorkspace();
+    tree = await run(slot({ name: 'badge', domain: 'cart' }), tree);
+    tree = await run(
+      featureComponent({
+        name: 'cart-badge',
+        domain: 'cart',
+        slot: 'provideCartBadge',
+        slotDomain: 'cart',
+      }),
+      tree,
+    );
+    expect(tree.readText('packages/cart/provide/provide-cart-feature.ts')).toContain(
+      "import { provideCartBadge } from '../ui';",
+    );
+    expect(Object.keys(readJsonFile(tree, 'packages/cart/package.json').dependencies)).toEqual([
+      'tslib',
+    ]);
+    expect(tree.readText('sheriff.config.ts')).toContain(
+      'const uses: Record<string, readonly string[]> = {};',
+    );
+  });
+
   it('a plain smart component is exported from the layer barrel', async () => {
     let tree = await cartWorkspace();
     tree = await run(

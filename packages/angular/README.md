@@ -64,7 +64,7 @@ with `--dry-run`, and formats only the files it touched with the workspace's pre
 | `layer <domain> <layer>`                                 | A layer in an existing domain: folder, `index.ts`, its `exports` entry and Sheriff line                                                                                                                                                                                                                                                                                                                                             |
 | `testing <domain>`                                       | The domain's `testing` entry point for test doubles, which only `*.spec.ts` files may import                                                                                                                                                                                                                                                                                                                                        |
 | `featureset <domain>`                                    | `provide-<domain>-feature.ts` and `routes.ts` in `provide`, and `provide<Domain>Feature()` listed in each app's `app.config.ts` before `provideRouter`                                                                                                                                                                                                                                                                              |
-| `feature-component <name> <domain>`                      | A smart component in `feature/[<path>/]<name>/` with a spec; `--store` adds a component store; `--routed` makes it a sub-module with a lazy route in `routes.ts`; `--slot <provideX> [--slot-domain <d>]` makes it a sub-module registered in the featureset. Either one creates the domain's featureset if it has none and, like `featureset`, lists it in the apps unless `--skip-apps`                                           |
+| `feature-component <name> <domain>`                      | A smart component in `feature/[<path>/]<name>/` with a spec; `--store` adds a component store; `--routed` makes it a sub-module with a lazy route in `routes.ts`; `--slot <provideX> [--slot-domain <d>]` makes it a sub-module registered in the featureset (another domain's slot goes through the `uses` rules). Either creates the featureset if missing and lists it in the apps unless `--skip-apps`                          |
 | `ui-component <name> <domain>`                           | A presentational component in `ui/[<path>/]<name>/` with a spec; `--presenter` adds `<name>.presenter.ts`                                                                                                                                                                                                                                                                                                                           |
 | `store <name> <domain>`                                  | A `signalStore` in `data/<noun>/<name>.store.ts`: `--kind global` (default, `providedIn: 'root'`) or `component`                                                                                                                                                                                                                                                                                                                    |
 | `store-feature <name> <domain>`                          | `with-<name>.ts` in `data/<noun>/`                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -78,7 +78,9 @@ with `--dry-run`, and formats only the files it touched with the workspace's pre
 No layer is ever created silently. `domain` makes exactly the layers it is told; a generator that
 needs a layer the domain does not have asks before adding it, and without a terminal to ask on it
 refuses and names the command (`ng g layer cart data`). `extract-domain` creates the target layer
-and whatever `--layers` names.
+and whatever `--layers` names. The layer's barrel exports what moved in: a file of the layer's own
+module directly, and a sub-module (a folder with an `index.ts`, at any depth) through its own
+barrel (`./pages/summary`), never one of its files.
 
 The first spec a package gets adds its `test` and `github.actions.test` scripts: `ng test` fails
 when it finds no spec, and the workspace runner skips a package without a `test` script.
@@ -106,16 +108,19 @@ imports to the specifier Sheriff expects: a relative file path within one module
 folder (its barrel) between modules of one package, and `<scope><package>/<layer>` between
 packages. Each named import is resolved to the file that declares it, so one import whose names now
 live in two layers becomes two, each name keeping its `type` modifier, in the file's quote style.
-A barrel export that now points outside its module is dropped and reported; the module a file moved
-into exports it if the old one did. Dynamic imports (`loadComponent: () => import(...)`) get the
-same treatment. Packages without layers (one still being converted) are left alone. Afterwards it
-lists each import the layer or domain rule still rejects, usually a type a `ui` file needs from
+A barrel or entry point is only used for a name it exports (directly, through `export *` or a named
+re-export); any other name keeps the import it had, so the deep imports of an app that predates
+Sheriff still compile after a move, and a later move puts them through the barrel once it exports
+them. A barrel export that now points outside its module is dropped and reported; the module a file
+moved into exports it if the old one did. Dynamic imports (`loadComponent: () => import(...)`) get
+the same treatment. Packages without layers (one still being converted) are left alone. Afterwards
+it lists each import the layer or domain rule still rejects, usually a type a `ui` file needs from
 `data`, which belongs in `model`.
 
-Replayed over the replays step of heroes-replay-stats (81 files moved from the app), 65 of the 71
-files it touched end up with exactly the hand conversion's imports; the rest are the layer barrels'
-exports and the route rewiring, which the hand conversion added and `extract-domain` adds. That
-check runs with `HRS_DIR=<clone> pnpm test`.
+Replayed over the replays step of heroes-replay-stats (81 files moved from the app, with the layer
+and section barrels the hand conversion wrote in place first), 65 of the 67 files it touched end up
+with exactly the hand conversion's imports; the other two are the route rewiring, which the hand
+conversion added and `extract-domain` adds. That check runs with `HRS_DIR=<clone> pnpm test`.
 
 ### `publishable`
 
