@@ -1,7 +1,12 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace><%= project %></RootNamespace><% if (packable) { %>
-    <PackageId><%= project %></PackageId><% } else { %>
+    <PackageId><%= project %></PackageId><% if (description) { %>
+    <Description><%= xmlDescription %></Description><% } %>
+    <!-- `gitflow pack` publishes the .nupkg alone (no .snupkg): the symbols and sources go inside
+         the assembly so the package's users can step into it. -->
+    <DebugType>embedded</DebugType>
+    <EmbedAllSources>true</EmbedAllSources><% } else { %>
     <IsPackable>false</IsPackable><% } %>
     <!-- XML doc comments become descriptions in the OpenAPI document. Not every public member
          needs one. -->

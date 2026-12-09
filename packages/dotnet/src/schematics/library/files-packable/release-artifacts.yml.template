@@ -1,0 +1,7 @@
+# What a release publishes: the NuGet package, built and packed by git-flow's dotnet-lib artifact.
+artifacts:
+  - type: dotnet-lib
+    name: <%= project %>
+    project: src/<%= project %>.csproj
+    registries:
+      - <%= registry %>

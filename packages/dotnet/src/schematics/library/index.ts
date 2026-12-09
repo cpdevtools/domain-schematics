@@ -5,6 +5,7 @@ import {
   type SchematicContext,
   type Tree,
 } from '@angular-devkit/schematics';
+import { parse as parseYaml } from 'yaml';
 import {
   TESTS_SEGMENT,
   VERSIONS,
@@ -23,12 +24,15 @@ import { format, templates } from '../common';
 export interface LibraryOptions {
   name?: string;
   packable?: boolean;
+  description?: string;
 }
 
 /**
  * A library project, `projects/<Project>/src/<Project>.csproj`: domains go in it with `domain`.
  * It references Injectio, which writes its `Add<Project>()` from the attributes on the classes,
  * and NsDepCop, which checks the layer rules; its config.nsdepcop inherits the workspace's.
+ * A packable one also gets its release: the dotnet-lib artifact in `release-artifacts.yml`, the
+ * `gitflow pack` script, and its symbols and sources embedded in the assembly.
  */
 export function library(options: LibraryOptions): Rule {
   return chain([
@@ -45,15 +49,25 @@ export function library(options: LibraryOptions): Rule {
         throw new SchematicsException(`${dir}/src/${project}.csproj already exists.`);
       }
       const rootPackage = readJsonIfExists<{ name?: string }>(tree, 'package.json');
+      const packable = options.packable ?? true;
+      const description = options.description?.trim() || undefined;
 
       generateFiles(tree, templates(__dirname), dir, {
         project,
         projects: config.projects,
-        packable: options.packable ?? true,
+        packable,
+        description,
+        xmlDescription: description === undefined ? undefined : escapeXml(description),
         packageName: projectPackageName(rootPackage?.name, project),
         testsProject: `${config.rootNamespace}.${TESTS_SEGMENT}`,
         registrationMethod: registrationMethod(project),
       });
+      if (packable) {
+        generateFiles(tree, templates(__dirname, 'files-packable'), dir, {
+          project,
+          registry: nugetRegistry(tree),
+        });
+      }
       ensurePackageVersion(tree, 'Injectio', VERSIONS.injectio);
       ensurePackageVersion(tree, 'NsDepCop', VERSIONS.nsDepCop);
       ensureWorkspacePackages(tree, `${config.projects}/*`);
@@ -67,6 +81,21 @@ export function library(options: LibraryOptions): Rule {
 }
 
 export default library;
+
+/** The first NuGet registry in `.publish/registries.yml`, else `github-nuget`. */
+export function nugetRegistry(tree: Tree): string {
+  if (!tree.exists('.publish/registries.yml')) return 'github-nuget';
+  const parsed = parseYaml(tree.readText('.publish/registries.yml')) as {
+    registries?: Record<string, { type?: string } | null>;
+  } | null;
+  for (const [id, registry] of Object.entries(parsed?.registries ?? {}))
+    if (registry?.type === 'nuget') return id;
+  return 'github-nuget';
+}
+
+function escapeXml(value: string): string {
+  return value.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
 
 /** The method Injectio writes for a project: `Add` and the assembly name without dots. */
 export function registrationMethod(project: string): string {

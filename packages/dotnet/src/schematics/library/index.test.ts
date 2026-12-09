@@ -23,6 +23,7 @@ describe('library', () => {
 
     const pkg = readJsonFile(tree, 'projects/Acme.Orders/package.json');
     expect(pkg.name).toBe('orders');
+    expect(pkg.description).toBe('Acme.Orders');
     expect(pkg.scripts.build).toBe('dotnet build src/');
 
     const props = tree.readText('Directory.Packages.props');
@@ -44,8 +45,54 @@ describe('library', () => {
     expect(csproj).toContain('<RootNamespace>Acme.Orders.Integrations</RootNamespace>');
     expect(csproj).toContain('<IsPackable>false</IsPackable>');
     expect(csproj).not.toContain('PackageId');
+    expect(csproj).not.toContain('DebugType');
+    expect(tree.exists('projects/Acme.Orders.Integrations/release-artifacts.yml')).toBe(false);
+    expect(
+      readJsonFile(tree, 'projects/Acme.Orders.Integrations/package.json').scripts['github.actions.pack'],
+    ).toBeUndefined();
     expect(readJsonFile(tree, 'projects/Acme.Orders.Integrations/package.json').name).toBe(
       '@acme/orders-integrations',
+    );
+  });
+
+  it('gives a packable library its release: the dotnet-lib artifact, the pack script, embedded symbols', async () => {
+    const tree = await runSchematic('library', {}, await initialized());
+
+    expect(tree.readText('projects/Acme.Orders/release-artifacts.yml')).toContain(
+      'artifacts:\n  - type: dotnet-lib\n    name: Acme.Orders\n    project: src/Acme.Orders.csproj\n    registries:\n      - github-nuget\n',
+    );
+    expect(readJsonFile(tree, 'projects/Acme.Orders/package.json').scripts['github.actions.pack']).toBe(
+      'gitflow pack',
+    );
+    const csproj = tree.readText('projects/Acme.Orders/src/Acme.Orders.csproj');
+    expect(csproj).toContain('<DebugType>embedded</DebugType>');
+    expect(csproj).toContain('<EmbedAllSources>true</EmbedAllSources>');
+    expect(csproj).not.toContain('<Description>');
+  });
+
+  it('publishes to the first NuGet registry in .publish/registries.yml', async () => {
+    const workspace = await initialized();
+    workspace.create(
+      '.publish/registries.yml',
+      'registries:\n  github-npm:\n    type: npm\n  nuget:\n    type: nuget\n  github-nuget:\n    type: nuget\n',
+    );
+    const tree = await runSchematic('library', {}, workspace);
+    expect(tree.readText('projects/Acme.Orders/release-artifacts.yml')).toContain(
+      'registries:\n      - nuget\n',
+    );
+  });
+
+  it('puts the description in the package and its package.json', async () => {
+    const tree = await runSchematic(
+      'library',
+      { description: 'Orders & their lines' },
+      await initialized(),
+    );
+    expect(tree.readText('projects/Acme.Orders/src/Acme.Orders.csproj')).toContain(
+      '<Description>Orders &amp; their lines</Description>',
+    );
+    expect(readJsonFile(tree, 'projects/Acme.Orders/package.json').description).toBe(
+      'Orders & their lines',
     );
   });
 

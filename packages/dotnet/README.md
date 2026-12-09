@@ -56,7 +56,7 @@ and no Data layer.
 | Schematic | What it does |
 | --------- | ------------ |
 | `init`    | The `dotnetDomains` config in the root `package.json`, and the workspace files below. A file that already exists is left as it is |
-| `library [<Name>]` | A library project: `projects/<Project>/src/<Project>.csproj`, its `config.nsdepcop` and `package.json`. No name is the root library (`Acme.Orders`); `Integrations` is `Acme.Orders.Integrations`. `--packable false` for one that isn't published |
+| `library [<Name>]` | A library project: `projects/<Project>/src/<Project>.csproj`, its `config.nsdepcop` and `package.json`. No name is the root library (`Acme.Orders`); `Integrations` is `Acme.Orders.Integrations`. `--packable false` for one that isn't published; `--description` says what it is |
 | `domain <Name> --layers <Layer,...>` | A domain in the root library, or the one `--project Integrations` names: `src/<Name>/<Layer>/` for each layer named. Dotted names nest (`ProductTypes.Wire` is `src/ProductTypes/Wire/`). The layers are always named, never assumed |
 | `layer <Domain> <Layer>` | A layer in an existing domain (`--project` as for `domain`) |
 | `model <Domain> <Name>` | A record in the domain's Model layer: `<Domain>/Model/<Name>.cs` |
@@ -82,9 +82,10 @@ What `library` writes:
 
 | File                                    | What                                                                                                                                                                  |
 | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `projects/<Project>/src/<Project>.csproj` | Root namespace, package id (or `IsPackable` false), XML docs, ASP.NET Core, `InternalsVisibleTo` the tests project, Injectio and NsDepCop as build-time references |
+| `projects/<Project>/src/<Project>.csproj` | Root namespace, package id and description (or `IsPackable` false), XML docs, ASP.NET Core, `InternalsVisibleTo` the tests project, Injectio and NsDepCop as build-time references. A packable one embeds its symbols and sources in the assembly: `gitflow pack` publishes the `.nupkg` alone |
 | `projects/<Project>/src/config.nsdepcop`  | Inherits `projects/config.nsdepcop`; rules for the project alone go here                                                                                            |
-| `projects/<Project>/package.json`         | `build`, `format`, `fix` and `github.actions.build`. Named from the root package's scope and the project without its first segment: `@acme/orders-integrations`    |
+| `projects/<Project>/package.json`         | `build`, `format`, `fix` and `github.actions.build`, and `github.actions.pack` (`gitflow pack`) when packable. Named from the root package's scope and the project without its first segment: `@acme/orders-integrations`    |
+| `projects/<Project>/release-artifacts.yml` | When packable: the `dotnet-lib` artifact git-flow builds, packs and publishes on release, to the first NuGet registry in `.publish/registries.yml` (`github-nuget` when there is none) |
 | `Directory.Packages.props`                | Injectio and NsDepCop versions, when missing                                                                                                                        |
 | `pnpm-workspace.yaml`                     | `projects/*`, when missing                                                                                                                                          |
 
