@@ -191,8 +191,11 @@ export function performMove(tree: Tree, plan: MovePlan): MoveReport {
     tsws.project.getSourceFile('/' + to)?.delete();
     for (const ref of sf.getReferencingSourceFiles()) affected.add(ref);
     affected.add(sf);
-    // Importers that reached it through its old barrel lose the name once the barrel drops it.
-    for (const [name] of sf.getExportedDeclarations()) movedSymbols.set(name, sf);
+    // Importers that reached it through its old barrel lose the name once the barrel drops it. Only
+    // the names it declares: an entry or barrel that re-exports the lot must not claim them.
+    for (const [name, decls] of sf.getExportedDeclarations()) {
+      if (decls.some((d) => d.getSourceFile() === sf)) movedSymbols.set(name, sf);
+    }
     sf.move('/' + to);
     moved.push(`${from} → ${to}`);
   }
