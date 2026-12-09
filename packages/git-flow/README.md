@@ -69,12 +69,12 @@ What is already in place is left as it is, so it also checks a repo that exists.
 3. Makes `main` the default branch.
 4. Actions: write workflow permissions, and allowed to create pull requests. Create Release PR
    needs both.
-5. The ruleset "Protect release lines from deletion": the deletion rule, no bypass, on every
-   mainline and its release branch. Its patterns are `refs/heads/*` and `refs/heads/release/*`,
-   and a ruleset's `*` stops at `/`, so they match git-flow's mainlines (branches without a `/`:
-   `main`, maintenance lines like `v1`) and `release/main`, `release/v1`. A development branch
-   (`feature/x`) and its `release/feature/x` stay deletable. A ruleset that is already there is
-   left as it is.
+5. The ruleset "Protect release lines from deletion": the deletion rule, no bypass, on `main`,
+   the maintenance lines and their release branches. Its patterns are `refs/heads/main`,
+   `refs/heads/v*`, `refs/heads/release/main` and `refs/heads/release/v*`; a ruleset's `*` stops
+   at `/`. So `v0`, `v3.0` and `release/v3.0` are covered, and a development branch (`feature/x`,
+   `release/feature/x`) or a work branch named without a `/` (`Showroom-Fix`) stays deletable. A
+   ruleset that is already there is left as it is.
 
 Steps 4 and 5 may be refused by an organization's policy or the account's plan (rulesets on a
 private repo need a paid plan); `github` reports that and goes on.
