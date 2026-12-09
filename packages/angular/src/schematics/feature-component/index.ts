@@ -1,4 +1,10 @@
-import { chain, SchematicsException, type Rule, type Tree } from '@angular-devkit/schematics';
+import {
+  chain,
+  SchematicsException,
+  type Rule,
+  type SchematicContext,
+  type Tree,
+} from '@angular-devkit/schematics';
 import {
   addArrayElement,
   addExport,
@@ -22,7 +28,7 @@ import {
   templates,
   templateVars,
 } from '../common';
-import { createFeatureset } from '../featureset';
+import { createFeatureset, listInApps } from '../featureset';
 import { workspaceVersions } from '../versions';
 
 export interface FeatureComponentOptions {
@@ -34,11 +40,12 @@ export interface FeatureComponentOptions {
   slot?: string;
   slotDomain?: string;
   store?: boolean;
+  skipApps?: boolean;
 }
 
 export function featureComponent(options: FeatureComponentOptions): Rule {
   return chain([
-    async (tree: Tree) => {
+    async (tree: Tree, context: SchematicContext) => {
       const ctx = domainContext(tree, options.domain);
       const layerDir = await ensureEntryPoint(tree, ctx, 'feature');
       const n = names(options.name, ctx.ws.prefix);
@@ -65,6 +72,12 @@ export function featureComponent(options: FeatureComponentOptions): Rule {
         addExport(tree, `${layerDir}/index.ts`, `./${sub}`);
       } else {
         addExport(tree, `${layerDir}/index.ts`, `./${sub}/${n.fileName}`);
+      }
+
+      if (ownModule) {
+        // A featureset made here is listed in the apps as `featureset` lists it.
+        const { created } = await createFeatureset(tree, ctx);
+        if (created && !options.skipApps) listInApps(tree, ctx, context);
       }
 
       if (options.routed) {
