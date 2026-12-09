@@ -1,4 +1,5 @@
 import { json, logging, schema } from '@angular-devkit/core';
+import type { TaskExecutorFactory } from '@angular-devkit/schematics';
 import type { FileSystemCollection } from '@angular-devkit/schematics/tools';
 import { NodeWorkflow } from '@angular-devkit/schematics/tools';
 import { dirname } from 'node:path';
@@ -162,6 +163,11 @@ export interface CliOptions {
   readonly collection: string;
   /** The arguments after the command name; `process.argv.slice(2)` by default. */
   readonly argv?: readonly string[];
+  /**
+   * Executors for the tasks the collection's schematics add (`context.addTask`), beyond the
+   * devkit's own. Tasks run after the files are written, and not on a dry run.
+   */
+  readonly taskExecutors?: readonly TaskExecutorFactory<unknown>[];
 }
 
 /**
@@ -174,7 +180,12 @@ export interface CliOptions {
  * schematic, `--help` or `-h` prints the collection's schematics; `--help` or `-h` after a
  * schematic prints its arguments and options and runs nothing. Resolves to the exit code.
  */
-export function runCli({ name, collection, argv = process.argv.slice(2) }: CliOptions): Promise<number> {
+export function runCli({
+  name,
+  collection,
+  argv = process.argv.slice(2),
+  taskExecutors = [],
+}: CliOptions): Promise<number> {
   const [command, ...rest] = argv;
   const help = argv.includes('--help') || argv.includes('-h');
   if (command === undefined || (help && command.startsWith('-'))) {
@@ -234,6 +245,7 @@ export function runCli({ name, collection, argv = process.argv.slice(2) }: CliOp
     resolvePaths: [root, dirname(collection)],
     schemaValidation: true,
   });
+  for (const executor of taskExecutors) workflow.engineHost.registerTaskExecutor(executor);
   workflow.registry.addPostTransform(schema.transforms.addUndefinedDefaults);
   workflow.registry.addSmartDefaultProvider('argv', (s: { index?: number }) =>
     s.index !== undefined ? positional[s.index] : undefined,

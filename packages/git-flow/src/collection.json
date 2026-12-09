@@ -1,0 +1,15 @@
+{
+  "$schema": "../node_modules/@angular-devkit/schematics/collection-schema.json",
+  "schematics": {
+    "init": {
+      "description": "Put a repo on git-flow: the root package.json's scripts and tooling, .publish/, the git-flow workflows, npm scopes, prettier, syncpack and husky. Works in an empty folder.",
+      "factory": "./schematics/init/index#init",
+      "schema": "./schematics/init/schema.json"
+    },
+    "github": {
+      "description": "Put the repo on GitHub as git-flow needs it, through gh: create it, push main as the default branch, Actions settings, the release-line ruleset.",
+      "factory": "./schematics/github/index#github",
+      "schema": "./schematics/github/schema.json"
+    }
+  }
+}

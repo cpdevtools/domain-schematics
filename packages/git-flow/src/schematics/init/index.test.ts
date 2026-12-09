@@ -1,0 +1,169 @@
+import { parse } from 'yaml';
+import { emptyTree, readJsonFile, runSchematic, workspace } from '../../testing/workspace';
+
+const WORKFLOWS = [
+  'build-pack-publish',
+  'cleanup-deleted-branch',
+  'cleanup-scheduled',
+  'create-release-pr',
+  'test',
+];
+
+describe('init', () => {
+  it('sets up an empty folder', async () => {
+    const tree = await runSchematic('init', { repo: 'orders', owner: 'Acme' }, emptyTree());
+
+    const pkg = readJsonFile(tree, 'package.json');
+    expect(pkg).toMatchObject({
+      name: '@acme/orders',
+      version: '0.0.0-MAIN',
+      private: true,
+      author: 'Acme',
+      repository: 'https://github.com/Acme/orders',
+      packageManager: 'pnpm@11.7.0',
+    });
+    expect(pkg.scripts.gitflow).toBe('gitflow');
+    expect(pkg.scripts.build).toBe('pnpm run --recursive --if-present build');
+    expect(pkg.devDependencies['@cpdevtools/git-flow-cli']).toBe('^1.3.0');
+    expect(Object.keys(pkg).slice(0, 3)).toEqual(['name', 'version', 'private']);
+
+    expect(parse(tree.readText('.publish/versions.yml'))).toEqual({
+      '0.0.0-MAIN': '0.1.0-alpha.0',
+    });
+    expect(parse(tree.readText('.publish/registries.yml'))).toEqual({
+      registries: {
+        'github-npm': {
+          type: 'npm',
+          url: 'https://npm.pkg.github.com',
+          scope: '@acme',
+          auth: 'GITHUB_TOKEN',
+        },
+      },
+    });
+    const deps = parse(tree.readText('.publish/deps.yml'));
+    expect(deps.npm.wireit).toBe('^0.14.13');
+    expect(deps['github-actions']['actions/checkout']).toBe('v7');
+
+    for (const workflow of WORKFLOWS) {
+      expect(() => parse(tree.readText(`.github/workflows/${workflow}.yml`))).not.toThrow();
+    }
+    const test = parse(tree.readText('.github/workflows/test.yml'));
+    expect(test.jobs.test.steps.map((s: { name: string }) => s.name)).toEqual([
+      'Checkout',
+      'Run Tests',
+    ]);
+
+    expect(tree.readText('.npmrc')).toContain('@cpdevtools:registry=https://npm.pkg.github.com\n');
+    expect(tree.readText('.npmrc')).toContain('@acme:registry=https://npm.pkg.github.com\n');
+    const npmrcSettings = tree
+      .readText('.npmrc')
+      .split('\n')
+      .filter((l) => !l.startsWith('#'));
+    expect(npmrcSettings.join('\n')).not.toContain('_authToken');
+    expect(tree.readText('.husky/pre-commit')).toContain('syncpack format');
+    expect(tree.exists('.prettierrc')).toBe(true);
+    expect(tree.readText('.prettierignore')).toContain('pnpm-lock.yaml\n');
+    expect(tree.exists('.syncpackrc.yml')).toBe(true);
+    expect(tree.readText('.gitignore')).toBe('node_modules/\n.wireit/\n');
+    expect(parse(tree.readText('pnpm-workspace.yaml')).minimumReleaseAgeExclude).toContain(
+      '@cpdevtools/git-flow',
+    );
+  });
+
+  it('takes owner and repo from the root package.json', async () => {
+    const tree = await runSchematic(
+      'init',
+      {},
+      workspace({ name: 'orders-workspace', repository: 'https://github.com/acme/orders' }),
+    );
+    const pkg = readJsonFile(tree, 'package.json');
+    expect(pkg.name).toBe('orders-workspace');
+    expect(pkg.homepage).toBe('https://github.com/acme/orders');
+  });
+
+  it('writes the registries named, in that order', async () => {
+    const tree = await runSchematic(
+      'init',
+      { owner: 'Acme', repo: 'orders', registries: 'github-nuget, ghcr, github-npm' },
+      emptyTree(),
+    );
+    const { registries } = parse(tree.readText('.publish/registries.yml'));
+    expect(Object.keys(registries)).toEqual(['github-nuget', 'ghcr', 'github-npm']);
+    expect(registries['github-nuget'].url).toBe('https://nuget.pkg.github.com/Acme/index.json');
+    expect(registries.ghcr.namespace).toBe('acme');
+  });
+
+  it('names only the toolchain scope in .npmrc without GitHub npm', async () => {
+    const tree = await runSchematic(
+      'init',
+      { owner: 'acme', repo: 'orders', registries: 'github-nuget' },
+      emptyTree(),
+    );
+    expect(tree.readText('.npmrc')).not.toContain('@acme:');
+  });
+
+  it('refuses a registry it does not know', async () => {
+    await expect(
+      runSchematic(
+        'init',
+        { owner: 'acme', repo: 'orders', registries: 'artifactory' },
+        emptyTree(),
+      ),
+    ).rejects.toThrow(/Unknown registry "artifactory"/);
+  });
+
+  it('runs the setup steps before the git-flow actions and pins their actions', async () => {
+    const tree = await runSchematic(
+      'init',
+      {
+        owner: 'acme',
+        repo: 'orders',
+        setupSteps: [
+          {
+            name: 'Setup .NET',
+            uses: 'actions/setup-dotnet@v5',
+            with: { 'dotnet-version': '11.x' },
+          },
+        ],
+      },
+      emptyTree(),
+    );
+    const test = parse(tree.readText('.github/workflows/test.yml'));
+    expect(test.jobs.test.steps.map((s: { name: string }) => s.name)).toEqual([
+      'Checkout',
+      'Setup .NET',
+      'Run Tests',
+    ]);
+    expect(test.jobs.test.steps[1].with['dotnet-version']).toBe('11.x');
+    const build = parse(tree.readText('.github/workflows/build-pack-publish.yml'));
+    expect(build.jobs['build-pack'].steps.map((s: { name?: string }) => s.name)).toEqual([
+      undefined,
+      'Setup .NET',
+      'Build and Pack',
+    ]);
+    expect(
+      parse(tree.readText('.publish/deps.yml'))['github-actions']['actions/setup-dotnet'],
+    ).toBe('v5');
+  });
+
+  it('keeps what is there, and a second run changes nothing', async () => {
+    const before = workspace({
+      name: '@acme/orders',
+      repository: 'https://github.com/acme/orders',
+      scripts: { build: 'pnpm run --recursive --workspace-concurrency=1 build' },
+    });
+    before.create('.publish/versions.yml', '0.0.0-MAIN: 2.0.0-rc.1\n');
+    before.create('.gitignore', 'dist/\nnode_modules/');
+
+    const once = await runSchematic('init', {}, before);
+    expect(once.readText('.publish/versions.yml')).toBe('0.0.0-MAIN: 2.0.0-rc.1\n');
+    expect(readJsonFile(once, 'package.json').scripts.build).toBe(
+      'pnpm run --recursive --workspace-concurrency=1 build',
+    );
+    expect(once.readText('.gitignore')).toBe('dist/\nnode_modules/\n.wireit/\n');
+
+    const files = once.files.map((path) => [path, once.readText(path)]);
+    const twice = await runSchematic('init', {}, once);
+    expect(twice.files.map((path) => [path, twice.readText(path)])).toEqual(files);
+  });
+});
