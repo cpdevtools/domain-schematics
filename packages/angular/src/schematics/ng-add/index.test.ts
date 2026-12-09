@@ -1,4 +1,4 @@
-import { fakeWorkspace, readJsonFile, run } from '../../testing/workspace';
+import { fakeWorkspace, readJsonFile, run, runSchematic } from '../../testing/workspace';
 import { ngAdd } from './index';
 
 describe('ng add', () => {
@@ -48,5 +48,42 @@ describe('ng add', () => {
     const config = readJsonFile(result, 'package.json').domainPackages;
     expect(config.scope).toBe('@myrddraall/heroes-replay-stats-');
     expect(config.prefix).toBe('hrs');
+  });
+
+  it('uses the default folders when neither an option nor the config names them', async () => {
+    const tree = await runSchematic(
+      'ng-add',
+      { skipInstall: true },
+      await fakeWorkspace({ installed: false }),
+    );
+    const config = readJsonFile(tree, 'package.json').domainPackages;
+    expect(config.apps).toBe('apps');
+    expect(config.packages).toBe('packages');
+    expect(config.libs).toBe('libs');
+  });
+
+  it('keeps the configured folders when it runs again', async () => {
+    let tree = await runSchematic(
+      'ng-add',
+      { apps: 'sites', packages: 'domains', libs: 'shared', skipInstall: true },
+      await fakeWorkspace({ installed: false }),
+    );
+    tree = await runSchematic('ng-add', { skipInstall: true }, tree);
+    const config = readJsonFile(tree, 'package.json').domainPackages;
+    expect(config.apps).toBe('sites');
+    expect(config.packages).toBe('domains');
+    expect(config.libs).toBe('shared');
+  });
+
+  it('replaces only the folders passed when it runs again', async () => {
+    let tree = await runSchematic(
+      'ng-add',
+      { packages: 'domains', skipInstall: true },
+      await fakeWorkspace({ installed: false }),
+    );
+    tree = await runSchematic('ng-add', { libs: 'shared', skipInstall: true }, tree);
+    const config = readJsonFile(tree, 'package.json').domainPackages;
+    expect(config.packages).toBe('domains');
+    expect(config.libs).toBe('shared');
   });
 });
