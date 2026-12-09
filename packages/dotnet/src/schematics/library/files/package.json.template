@@ -2,11 +2,12 @@
   "name": "<%= packageName %>",
   "version": "0.0.0-MAIN",
   "private": true,
-  "description": "<%= project %>",
+  "description": <%= JSON.stringify(description || project) %>,
   "scripts": {
     "build": "dotnet build src/",
     "fix": "dotnet csharpier format src/",
     "format": "dotnet csharpier format src/",
-    "github.actions.build": "dotnet build src/ -c Release"
+    "github.actions.build": "dotnet build src/ -c Release"<% if (packable) { %>,
+    "github.actions.pack": "gitflow pack"<% } %>
   }
 }
