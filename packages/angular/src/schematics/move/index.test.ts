@@ -211,6 +211,19 @@ describe('move', () => {
     );
   });
 
+  it('keeps the files of a moved sub-module behind its own barrel', async () => {
+    let tree = await layered();
+    tree = await run(domain({ name: 'scores', layers: 'feature', deps: 'cart' }), tree);
+    tree = await run(
+      move({ from: 'packages/cart/feature/replay-page', to: 'packages/scores/feature/replay-page' }),
+      tree,
+    );
+    expect(tree.readText('packages/scores/feature/replay-page/index.ts')).toBe(
+      "export * from './replay-page';\n",
+    );
+    expect(tree.readText('packages/scores/feature/index.ts')).not.toContain('replay-page');
+  });
+
   it('reports what the rules still forbid after a move', async () => {
     const tree = await layered();
     // A ui file that imports a service from data breaks the layer rule.
@@ -285,5 +298,66 @@ export const routes: Routes = [{ path: 'orders', component: OrdersPage }];
       "import { OrdersPage } from '@acme/orders/feature';",
     );
     expect(tree.readText('sheriff.config.ts')).toContain("orders: ['feature']");
+  });
+
+  it('exports a moved sub-module through its barrel', async () => {
+    let tree = await fakeWorkspace();
+    tree.create(
+      'apps/web/src/app/orders/history/history-page.ts',
+      `import { Component } from '@angular/core';
+
+@Component({ selector: 'acme-history-page', template: '' })
+export class HistoryPage {}
+`,
+    );
+    tree.create('apps/web/src/app/orders/history/index.ts', "export * from './history-page';\n");
+    tree = await run(extractDomain({ name: 'orders', from: 'apps/web/src/app/orders' }), tree);
+    expect(tree.readText('packages/orders/feature/index.ts')).toBe("export * from './history';\n");
+  });
+
+  it('exports a nested sub-module through its own barrel, never its files', async () => {
+    let tree = await fakeWorkspace();
+    tree.create(
+      'apps/web/src/app/orders/pages/summary/summary.ts',
+      `import { Component } from '@angular/core';
+
+@Component({ selector: 'acme-summary', template: '' })
+export class Summary {}
+`,
+    );
+    tree.create('apps/web/src/app/orders/pages/summary/index.ts', "export * from './summary';\n");
+    tree.overwrite(
+      'apps/web/src/app/app.routes.ts',
+      `import type { Routes } from '@angular/router';
+import { Summary } from './orders/pages/summary';
+
+export const routes: Routes = [{ path: 'summary', component: Summary }];
+`,
+    );
+    tree = await run(extractDomain({ name: 'orders', from: 'apps/web/src/app/orders' }), tree);
+    expect(tree.readText('packages/orders/feature/index.ts')).toBe(
+      "export * from './pages/summary';\n",
+    );
+    expect(tree.readText('packages/orders/feature/pages/summary/index.ts')).toBe(
+      "export * from './summary';\n",
+    );
+    expect(tree.readText('apps/web/src/app/app.routes.ts')).toContain(
+      "import { Summary } from '@acme/orders/feature';",
+    );
+  });
+
+  it('exports a file in a plain folder of a sub-module through the sub-module', async () => {
+    let tree = await fakeWorkspace();
+    tree.create(
+      'apps/web/src/app/orders/pages/summary/summary.ts',
+      `import { Component } from '@angular/core';
+
+@Component({ selector: 'acme-summary', template: '' })
+export class Summary {}
+`,
+    );
+    tree.create('apps/web/src/app/orders/pages/index.ts', "export * from './summary/summary';\n");
+    tree = await run(extractDomain({ name: 'orders', from: 'apps/web/src/app/orders' }), tree);
+    expect(tree.readText('packages/orders/feature/index.ts')).toBe("export * from './pages';\n");
   });
 });
