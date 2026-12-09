@@ -5,9 +5,12 @@
   "description": "<%= project %>",
   "scripts": {
     "build": "dotnet build src/",
-    "start": "dotnet run --project src/",
     "fix": "dotnet csharpier format src/",
     "format": "dotnet csharpier format src/",
-    "github.actions.build": "dotnet build src/ -c Release"
-  }
+    "github.actions.build": "dotnet build src/ -c Release",
+    "start": "dotnet run --project src/"
+  }<% if (dependencies.length > 0) { %>,
+  "dependencies": {
+    <%= dependencies.map((d) => `"${d}": "workspace:*"`).join(',\n    ') %>
+  }<% } %>
 }

@@ -5,11 +5,11 @@
   "description": "<%= project %>",
   "scripts": {
     "build": "dotnet build src/",
-    "test": "dotnet test --project src/",
     "fix": "dotnet csharpier format src/",
     "format": "dotnet csharpier format src/",
     "github.actions.build": "dotnet build src/ -c Release",
-    "github.actions.test": "dotnet test --project src/ -c Release"
+    "github.actions.test": "dotnet test --project src/ -c Release",
+    "test": "dotnet test --project src/"
   }<% if (dependencies.length > 0) { %>,
   "dependencies": {
     <%= dependencies.map((d) => `"${d}": "workspace:*"`).join(',\n    ') %>

@@ -9,6 +9,7 @@ import {
   ASPNETCORE,
   SERVICE_SEGMENT,
   VERSIONS,
+  cliName,
   ensurePackageVersion,
   ensureWorkspacePackages,
   generateFiles,
@@ -47,6 +48,11 @@ export function service(): Rule {
         ? config.rootNamespace
         : undefined;
       const rootPackage = readJsonIfExists<{ name?: string }>(tree, 'package.json');
+      // The library's package, so pnpm builds it before the service.
+      const libraryPackage = library
+        ? readJsonIfExists<{ name?: string }>(tree, `${projectDir(config, library)}/package.json`)
+            ?.name
+        : undefined;
 
       generateFiles(tree, templates(__dirname), dir, {
         project,
@@ -55,6 +61,7 @@ export function service(): Rule {
         registrationMethod: library ? registrationMethod(library) : '',
         packageName: projectPackageName(rootPackage?.name, project),
         dataPattern: layerPattern(config.rootNamespace, ['Data'], SERVICE_SEGMENT),
+        dependencies: libraryPackage ? [libraryPackage] : [],
       });
       ensurePackageVersion(tree, 'Microsoft.AspNetCore.OpenApi', openApiVersion);
       ensurePackageVersion(tree, 'NsDepCop', VERSIONS.nsDepCop);
@@ -63,7 +70,7 @@ export function service(): Rule {
       context.logger.info(
         library
           ? `${project} uses ${library}. Run it with \`dotnet run --project ${dir}/src\`.`
-          : `${project} has no library to use yet: \`dotnet-schematics library\` creates ${config.rootNamespace}; then reference it and call its ${registrationMethod(config.rootNamespace)}().`,
+          : `${project} has no library to use yet: \`${cliName()} library\` creates ${config.rootNamespace}; then reference it and call its ${registrationMethod(config.rootNamespace)}().`,
       );
     },
     format(),

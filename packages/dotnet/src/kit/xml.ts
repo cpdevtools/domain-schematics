@@ -1,4 +1,5 @@
 import { SchematicsException, type Tree } from '@angular-devkit/schematics';
+import { cliName } from './cli-name';
 
 function escapeRegex(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -17,7 +18,7 @@ export function ensurePackageVersion(
   path = 'Directory.Packages.props',
 ): boolean {
   if (!tree.exists(path)) {
-    throw new SchematicsException(`${path} does not exist. Run \`dotnet-schematics init\` first.`);
+    throw new SchematicsException(`${path} does not exist. Run \`${cliName()} init\` first.`);
   }
   const text = tree.readText(path);
   if (new RegExp(`<PackageVersion\\s+Include="${escapeRegex(name)}"`, 'i').test(text)) return false;
