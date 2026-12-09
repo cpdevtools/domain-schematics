@@ -69,7 +69,9 @@ with `--dry-run`, and formats only the files it touched with the workspace's pre
 No layer is ever created silently. `domain` makes exactly the layers it is told; a generator that
 needs a layer the domain does not have asks before adding it, and without a terminal to ask on it
 refuses and names the command (`ng g layer cart data`). `extract-domain` creates the target layer
-and whatever `--layers` names.
+and whatever `--layers` names. The layer's barrel exports what moved in: a file of the layer's own
+module directly, and a sub-module (a folder with an `index.ts`, at any depth) through its own
+barrel (`./pages/summary`), never one of its files.
 
 The first spec a package gets adds its `test` and `github.actions.test` scripts: `ng test` fails
 when it finds no spec, and the workspace runner skips a package without a `test` script.

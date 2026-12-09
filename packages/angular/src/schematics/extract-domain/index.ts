@@ -33,18 +33,18 @@ export function extractDomain(options: ExtractDomainOptions): Rule {
       const target = `${dir}/${layer}`;
       const plan = planFromOptions(tree, { from, to: target });
       const report = performMove(tree, plan);
-      // What moved in becomes the layer's public surface, for the imports that reached into it.
+      // What moved in becomes the layer's public surface, for the imports that reached into it: a
+      // file of the layer's own module directly, a file of a sub-module through that module's barrel.
       const barrel = `${target}/index.ts`;
-      for (const to of Object.values(plan.files)) {
+      const incoming = new Set(Object.values(plan.files));
+      for (const to of incoming) {
         if (!isSourceFile(to) || to.endsWith('.spec.ts') || to.endsWith('.worker.ts')) continue;
-        const rel = posix.relative(target, to);
-        if (rel === 'index.ts') continue;
-        const folder = posix.dirname(rel);
-        if (folder !== '.' && tree.exists(`${target}/${folder}/index.ts`)) {
-          addExport(tree, barrel, `./${folder.split('/')[0]}`);
-        } else {
-          addExport(tree, barrel, `./${rel.replace(/\.(m|c)?ts$/, '')}`);
-        }
+        if (to === barrel) continue;
+        const module = subModuleDir(tree, incoming, target, to);
+        const rel = module
+          ? posix.relative(target, module)
+          : posix.relative(target, to).replace(/\.(m|c)?ts$/, '');
+        addExport(tree, barrel, `./${rel}`);
       }
       context.logger.info(
         `Moved ${report.moved.length} file(s) into ${target}; rewrote ${report.rewrites.length} import(s).`,
@@ -56,3 +56,20 @@ export function extractDomain(options: ExtractDomainOptions): Rule {
 }
 
 export default extractDomain;
+
+/**
+ * The sub-module of the layer a file lands in: the nearest folder below the layer with a barrel,
+ * moving in or already there, as Sheriff sees it. `undefined` for the layer's own module.
+ */
+function subModuleDir(
+  tree: Tree,
+  incoming: ReadonlySet<string>,
+  layerDir: string,
+  path: string,
+): string | undefined {
+  for (let dir = posix.dirname(path); dir.startsWith(layerDir + '/'); dir = posix.dirname(dir)) {
+    const barrel = `${dir}/index.ts`;
+    if (incoming.has(barrel) || tree.exists(barrel)) return dir;
+  }
+  return undefined;
+}
