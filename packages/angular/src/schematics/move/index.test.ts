@@ -1,7 +1,8 @@
 import type { Tree } from '@angular-devkit/schematics';
 import { domain } from '../domain';
 import { extractDomain } from '../extract-domain';
-import { move, performMove } from './index';
+import { move, performMove, planFromOptions } from './index';
+import { loadTsWorkspace, workspace, workspacePackages } from '../../kit';
 import { fakeWorkspace, run } from '../../testing/workspace';
 
 /** cart: data holds a service and a type the ui needs; feature uses both; products uses cart's model. */
@@ -121,35 +122,77 @@ export const load = () => import('../shared/b');
   return tree;
 }
 
+/**
+ * A workspace from before the domain packages: an old library (`libs/cart-data`, its entry
+ * `src/public-api.ts` behind the path alias `cart-data`), a legacy package outside the three folders,
+ * an install inside the library, and the `cart` domain with an empty `data` layer to move it into.
+ */
+async function oldLibrary(): Promise<Tree> {
+  let tree = await fakeWorkspace();
+  tree.overwrite(
+    'pnpm-workspace.yaml',
+    "packages:\n  - 'apps/*'\n  - 'libs/*'\n  - 'packages/*'\n  - 'legacy/*'\n",
+  );
+  tree.create(
+    'libs/cart-data/package.json',
+    JSON.stringify({ name: 'cart-data', version: '0.0.1' }),
+  );
+  tree.create('libs/cart-data/src/public-api.ts', "export * from './lib';\n");
+  tree.create('libs/cart-data/src/lib/index.ts', "export * from './cart.store';\n");
+  tree.create('libs/cart-data/src/lib/cart.store.ts', 'export class CartStore {}\n');
+  tree.create('libs/cart-data/node_modules/cart-data-dep/index.ts', 'export const dep = 1;\n');
+  tree.create(
+    'legacy/orders/package.json',
+    JSON.stringify({ name: 'legacy-orders', version: '0.0.1' }),
+  );
+  tree.create(
+    'legacy/orders/src/orders.ts',
+    "import { CartStore } from 'cart-data';\nimport { other } from './other';\n\nexport const orders = [CartStore, other];\n",
+  );
+  tree.create('legacy/orders/src/other.ts', 'export const other = 0;\n');
+  tree.create(
+    'apps/web/src/app/cart.routes.ts',
+    "export const loadCart = () => import('cart-data').then((m) => m.CartStore);\n",
+  );
+  tree = await run(domain({ name: 'cart', layers: 'data' }), tree);
+  const tsconfig = tree.readText('tsconfig.json');
+  tree.overwrite(
+    'tsconfig.json',
+    tsconfig.replace(
+      '"paths": {',
+      '"paths": {\n      "cart-data": ["./libs/cart-data/src/public-api.ts"],',
+    ),
+  );
+  return tree;
+}
+
 describe('move', () => {
-  it('leaves an import alone when the barrel it would go through does not export its names', async () => {
+  it('leaves the imports of files the move does not touch as they are', async () => {
     const tree = await deepImports();
+    const before = tree.readText('apps/web/src/app/home/home.ts');
     performMove(tree, {
       files: { 'apps/web/src/app/other.ts': 'apps/web/src/app/misc/other.ts' },
       symbols: [],
     });
-    const home = tree.readText('apps/web/src/app/home/home.ts');
-    expect(home).toContain("import '../shared/b';");
-    expect(home).toContain("import { B } from '../shared/b';");
-    expect(home).toContain("import type { BKind } from '../shared/b';");
-    expect(home).toContain("import Bee from '../shared/b';");
-    expect(home).toContain("import * as bits from '../shared/b';");
-    expect(home).toContain("import('../shared/b')");
+    expect(tree.readText('apps/web/src/app/home/home.ts')).toBe(before);
   });
 
-  it('still rewrites an import to the barrel when the barrel exports every name, splitting off the rest', async () => {
+  it('rewrites an import of a moved file to the barrel when the barrel exports its names, splitting off the rest', async () => {
     const tree = await deepImports();
     performMove(tree, {
-      files: { 'apps/web/src/app/other.ts': 'apps/web/src/app/misc/other.ts' },
+      files: { 'apps/web/src/app/shared/c.ts': 'apps/web/src/app/shared/c/c.ts' },
       symbols: [],
     });
     const home = tree.readText('apps/web/src/app/home/home.ts');
-    expect(home).toContain("import '../shared';");
-    expect(home).toContain("import { A } from '../shared';");
-    expect(home).toContain("import { More } from '../shared';");
     expect(home).toContain(
-      "import { C, type CKind } from '../shared';\nimport { NotC } from '../shared/c';",
+      "import { C, type CKind } from '../shared';\nimport { NotC } from '../shared/c/c';",
     );
+    // The imports of files that did not move stay as they were.
+    expect(home).toContain("import '../shared/b';");
+    expect(home).toContain("import { B } from '../shared/b';");
+    expect(home).toContain("import { A } from '../shared/a';");
+    expect(home).toContain("import { More } from '../shared/more';");
+    expect(home).toContain("import('../shared/b')");
   });
 
   it('moves a symbol to another layer and repoints every importer, splitting statements', async () => {
@@ -215,13 +258,57 @@ describe('move', () => {
     let tree = await layered();
     tree = await run(domain({ name: 'scores', layers: 'feature', deps: 'cart' }), tree);
     tree = await run(
-      move({ from: 'packages/cart/feature/replay-page', to: 'packages/scores/feature/replay-page' }),
+      move({
+        from: 'packages/cart/feature/replay-page',
+        to: 'packages/scores/feature/replay-page',
+      }),
       tree,
     );
     expect(tree.readText('packages/scores/feature/replay-page/index.ts')).toBe(
       "export * from './replay-page';\n",
     );
     expect(tree.readText('packages/scores/feature/index.ts')).not.toContain('replay-page');
+  });
+
+  it('loads the sources of packages outside the three folders, never those of an install', async () => {
+    const tree = await oldLibrary();
+    const ws = workspace(tree);
+    const tsws = loadTsWorkspace({ tree, ws, packages: workspacePackages(tree, ws) });
+    expect(tsws.project.getSourceFile('/legacy/orders/src/orders.ts')).toBeDefined();
+    expect(tsws.project.getSourceFile('/libs/cart-data/src/lib/cart.store.ts')).toBeDefined();
+    expect(
+      tsws.project.getSourceFile('/libs/cart-data/node_modules/cart-data-dep/index.ts'),
+    ).toBeUndefined();
+  });
+
+  it('moves an old library into a layer and repoints its path-alias imports, dynamic ones and legacy ones too', async () => {
+    const tree = await oldLibrary();
+    const plan = planFromOptions(tree, {
+      from: 'libs/cart-data/src/lib',
+      to: 'packages/cart/data',
+    });
+    performMove(tree, {
+      files: {
+        ...plan.files,
+        'libs/cart-data/src/public-api.ts': 'packages/cart/data/public-api.ts',
+      },
+      symbols: [],
+    });
+    // The generated empty barrel gave way to the library's own.
+    expect(tree.readText('packages/cart/data/index.ts')).toBe("export * from './cart.store';\n");
+    expect(tree.exists('packages/cart/data/cart.store.ts')).toBe(true);
+    expect(tree.readText('legacy/orders/src/orders.ts')).toBe(
+      "import { CartStore } from '@acme/cart/data';\nimport { other } from './other';\n\nexport const orders = [CartStore, other];\n",
+    );
+    expect(tree.readText('apps/web/src/app/cart.routes.ts')).toContain("import('@acme/cart/data')");
+  });
+
+  it('refuses a target that exists and is more than an empty barrel', async () => {
+    const tree = await oldLibrary();
+    tree.overwrite('packages/cart/data/index.ts', 'export const x = 1;\n');
+    expect(() =>
+      planFromOptions(tree, { from: 'libs/cart-data/src/lib', to: 'packages/cart/data' }),
+    ).toThrow(/already exists/);
   });
 
   it('reports what the rules still forbid after a move', async () => {

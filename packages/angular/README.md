@@ -103,8 +103,15 @@ for many at once:
 }
 ```
 
-It loads the workspace's sources into an in-memory ts-morph project and, after the moves, rewrites
-imports to the specifier Sheriff expects: a relative file path within one module, the module's
+It loads the workspace's sources into an in-memory ts-morph project: the apps, packages and
+libraries folders, and every other package `pnpm-workspace.yaml` lists (a `legacy/*` folder), never
+a `node_modules` or `dist` folder. Before moving anything it finds every import of what moves: a
+direct or relative one, one through a `tsconfig.json` path alias (`'cart-data'`), one of a barrel
+that re-exports a name declared there, and a dynamic `import()`. After the moves it rewrites those
+imports and every import in the moved files, and leaves the rest of the workspace as it is. A
+target that is a generated empty barrel (`export {};`) gives way to the file moved onto it.
+
+It rewrites imports to the specifier Sheriff expects: a relative file path within one module, the module's
 folder (its barrel) between modules of one package, and `<scope><package>/<layer>` between
 packages. Each named import is resolved to the file that declares it, so one import whose names now
 live in two layers becomes two, each name keeping its `type` modifier, in the file's quote style.
@@ -214,6 +221,10 @@ export const config: SheriffConfig = {
   },
 };
 ```
+
+`domainModules` also tags the folders below a layer that have an `index.ts` of their own (Sheriff
+makes a module of each) with the layer's tags, ten folders deep, or as deep as its third argument
+says, so the domain and layer rules apply inside a layer too.
 
 `layerRules(extra)` takes tags every layer may also import, for a package still being converted.
 `testingInSpecs` is the rule that only `*.spec.ts` files may import a `testing` entry point.

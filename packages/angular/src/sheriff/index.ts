@@ -16,23 +16,43 @@ export const LAYERS = ['provide', 'feature', 'ui', 'data', 'model'] as const;
 
 /**
  * Module entries for every domain and each of its entry points: `packages/<d>` is
- * `domain:<d>` + `type:main`, `packages/<d>/<layer>` is `domain:<d>` + `type:<layer>`.
+ * `domain:<d>` + `type:main`, `packages/<d>/<layer>` is `domain:<d>` + `type:<layer>`. A folder
+ * below a layer with an `index.ts` of its own is a module too (Sheriff makes one of every such
+ * folder); it gets its layer's tags, down to `depth` folders below the layer, so the domain and
+ * layer rules still apply to it.
  */
 export function domainModules(
   domains: Readonly<Record<string, readonly string[]>>,
   packagesDir = 'packages',
+  depth = 10,
 ): Record<string, string[]> {
   const modules: Record<string, string[]> = {};
   for (const [domain, entryPoints] of Object.entries(domains)) {
     modules[`${packagesDir}/${domain}`] = [`domain:${domain}`, 'type:main'];
     for (const entryPoint of entryPoints) {
-      modules[`${packagesDir}/${domain}/${entryPoint}`] = [
-        `domain:${domain}`,
-        `type:${entryPoint}`,
-      ];
+      const tags = [`domain:${domain}`, `type:${entryPoint}`];
+      modules[`${packagesDir}/${domain}/${entryPoint}`] = tags;
+      // Sheriff's placeholders each match one folder, so one entry per depth; their names take
+      // letters, `-` and `_` only (`<sub-a>`, `<sub-b>`, ...).
+      let below = '';
+      for (let level = 0; level < depth; level++) {
+        below += `/<sub-${subFolderLetters(level)}>`;
+        modules[`${packagesDir}/${domain}/${entryPoint}${below}`] = [...tags];
+      }
     }
   }
   return modules;
+}
+
+/** `a`..`z`, then `aa`, `ab`, ...: a placeholder name for a depth. */
+function subFolderLetters(level: number): string {
+  let name = '';
+  let n = level;
+  do {
+    name = String.fromCharCode(97 + (n % 26)) + name;
+    n = Math.floor(n / 26) - 1;
+  } while (n >= 0);
+  return name;
 }
 
 /**
