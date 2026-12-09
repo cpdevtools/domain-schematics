@@ -12,16 +12,17 @@
       "type": "string",
       "description": "The selector prefix of the workspace's components. Inferred from an app's angular.json when omitted."
     },
-    "apps": { "type": "string", "default": "apps", "description": "The folder holding the apps." },
+    "apps": {
+      "type": "string",
+      "description": "The folder holding the apps. When omitted, the one in the domainPackages config, else 'apps'."
+    },
     "packages": {
       "type": "string",
-      "default": "packages",
-      "description": "The folder holding the domain packages."
+      "description": "The folder holding the domain packages. When omitted, the one in the domainPackages config, else 'packages'."
     },
     "libs": {
       "type": "string",
-      "default": "libs",
-      "description": "The folder holding the simple libraries."
+      "description": "The folder holding the simple libraries. When omitted, the one in the domainPackages config, else 'libs'."
     },
     "skipInstall": {
       "type": "boolean",
