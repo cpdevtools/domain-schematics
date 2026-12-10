@@ -107,7 +107,8 @@ It loads the workspace's sources into an in-memory ts-morph project: the apps, p
 libraries folders, and every other package `pnpm-workspace.yaml` lists (a `legacy/*` folder), never
 a `node_modules` or `dist` folder. Before moving anything it finds every import of what moves: a
 direct or relative one, one through a `tsconfig.json` path alias (`'cart-data'`), one of a barrel
-that re-exports a name declared there, and a dynamic `import()`. After the moves it rewrites those
+that re-exports a name declared there, a re-export (`export { CartStore } from 'cart-data'`) and a
+dynamic `import()`. After the moves it rewrites those
 imports and every import in the moved files, and leaves the rest of the workspace as it is. A
 target that is a generated empty barrel (`export {};`) gives way to the file moved onto it.
 
@@ -118,8 +119,14 @@ live in two layers becomes two, each name keeping its `type` modifier, in the fi
 A barrel or entry point is only used for a name it exports (directly, through `export *` or a named
 re-export); any other name keeps the import it had, so the deep imports of an app that predates
 Sheriff still compile after a move, and a later move puts them through the barrel once it exports
-them. A barrel export that now points outside its module is dropped and reported; the module a file
-moved into exports it if the old one did. Dynamic imports (`loadComponent: () => import(...)`) get
+them. A value is never imported through a barrel that loads the importing file itself (it
+re-exports it, or imports something that does): that is a cycle, and a class extending the value is
+`undefined` when the module first loads. Such an import names the declaring file instead; Sheriff
+reports it as a deep import until the module is split. Between packages, a name the layer's barrel
+doesn't export goes through its sub-module's barrel (`<scope><package>/<layer>/<folder>`), as for a
+library moved into a folder of a layer. A relative barrel export that now points outside its module
+is dropped and reported (a re-export through a path alias is kept); the module a file moved into
+exports it if the old one did. Dynamic imports (`loadComponent: () => import(...)`) get
 the same treatment. Packages without layers (one still being converted) are left alone. Afterwards
 it lists each import the layer or domain rule still rejects, usually a type a `ui` file needs from
 `data`, which belongs in `model`.
