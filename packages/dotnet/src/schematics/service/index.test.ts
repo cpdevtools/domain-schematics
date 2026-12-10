@@ -3,17 +3,17 @@ import { emptyWorkspace, readJsonFile, runSchematic } from '../../testing/worksp
 
 const DIR = 'projects/Acme.Orders.Api';
 
-async function initialized(framework?: string): Promise<Tree> {
-  return runSchematic(
-    'init',
-    { rootNamespace: 'Acme.Orders', ...(framework ? { framework } : {}) },
-    emptyWorkspace(),
-  );
+async function initialized(): Promise<Tree> {
+  return runSchematic('init', { rootNamespace: 'Acme.Orders' }, emptyWorkspace());
 }
 
 describe('service', () => {
   it('creates the service on the root library', async () => {
-    const tree = await runSchematic('service', {}, await runSchematic('library', {}, await initialized()));
+    const tree = await runSchematic(
+      'service',
+      {},
+      await runSchematic('library', {}, await initialized()),
+    );
 
     const csproj = tree.readText(`${DIR}/src/Acme.Orders.Api.csproj`);
     expect(csproj).toContain('<Project Sdk="Microsoft.NET.Sdk.Web">');
@@ -26,7 +26,7 @@ describe('service', () => {
     const program = tree.readText(`${DIR}/src/Program.cs`);
     expect(program).toContain('options.ValidateOnBuild = true;');
     expect(program).toContain(
-      'builder.Services.AddValidation();\n\n// The library\'s services: every class marked [RegisterScoped] etc. Injectio writes this method\n// at build time.\nbuilder.Services.AddAcmeOrders();\n\nvar app = builder.Build();',
+      "builder.Services.AddValidation();\n\n// The library's services: every class marked [RegisterScoped] etc. Injectio writes this method\n// at build time.\nbuilder.Services.AddAcmeOrders();\n\nvar app = builder.Build();",
     );
     expect(program).toContain('app.MapOpenApi();');
 
@@ -49,7 +49,11 @@ describe('service', () => {
   });
 
   it("depends on the root library's package, so pnpm builds the library first", async () => {
-    const tree = await runSchematic('service', {}, await runSchematic('library', {}, await initialized()));
+    const tree = await runSchematic(
+      'service',
+      {},
+      await runSchematic('library', {}, await initialized()),
+    );
 
     expect(readJsonFile(tree, `${DIR}/package.json`).dependencies).toEqual({
       orders: 'workspace:*',
@@ -63,23 +67,20 @@ describe('service', () => {
     expect(scripts).toEqual([...scripts].sort());
   });
 
-  it('creates it without a library, with the OpenAPI version of the framework', async () => {
-    const tree = await runSchematic('service', {}, await initialized('net10.0'));
+  it('creates it without a library', async () => {
+    const tree = await runSchematic('service', {}, await initialized());
     expect(tree.readText(`${DIR}/src/Acme.Orders.Api.csproj`)).not.toContain('ProjectReference');
     expect(tree.readText(`${DIR}/src/Program.cs`)).toContain(
       'builder.Services.AddValidation();\n\nvar app = builder.Build();',
     );
     expect(tree.readText('Directory.Packages.props')).toContain(
-      '<PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="10.0.16" />',
+      '<PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />',
     );
     expect(readJsonFile(tree, `${DIR}/package.json`).dependencies).toBeUndefined();
   });
 
-  it('refuses a second service and a framework it has no OpenAPI version for', async () => {
+  it('refuses a second service', async () => {
     const tree = await runSchematic('service', {}, await initialized());
     await expect(runSchematic('service', {}, tree)).rejects.toThrow('already exists');
-    await expect(runSchematic('service', {}, await initialized('net9.0'))).rejects.toThrow(
-      'No Microsoft.AspNetCore.OpenApi version known for net9.0',
-    );
   });
 });
