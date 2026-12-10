@@ -13,8 +13,9 @@ describe('init', () => {
       '<TargetFramework>net11.0</TargetFramework>',
     );
     expect(tree.readText('Directory.Build.props')).toContain(
-      '<TreatWarningsAsErrors>true</TreatWarningsAsErrors>',
+      '<NuGetAuditMode>all</NuGetAuditMode>',
     );
+    expect(tree.readText('Directory.Build.props')).not.toContain('TreatWarningsAsErrors');
     expect(tree.readText('Directory.Packages.props')).toContain(
       '<PackageVersion Include="NsDepCop" Version="3.3.0" />',
     );
