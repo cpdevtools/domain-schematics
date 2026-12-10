@@ -1,6 +1,8 @@
 import type { Tree } from '@angular-devkit/schematics';
 import { posix } from 'node:path';
 import {
+  type ExportDeclaration,
+  type ExportSpecifier,
   type ImportDeclaration,
   type ImportSpecifier,
   Node,
@@ -173,6 +175,25 @@ export function entryPointSpecifier(tree: Tree, toModule: ModuleInfo, toPath: st
   return best ? `${pkg.name}/${best.key.replace(/^\.\//, '')}` : pkg.name;
 }
 
+/**
+ * From another package, the barrel of a sub-module below a domain's layer
+ * (`<scope><package>/<layer>/<folder>`), for a name its layer's barrel does not export; `undefined`
+ * when the file is not in such a sub-module or the import stays inside its package.
+ */
+export function subModuleSpecifier(
+  files: WorkspaceFiles,
+  fromPath: string,
+  toPath: string,
+): string | undefined {
+  const fromModule = moduleOf(files, cleanPath(fromPath));
+  const toModule = moduleOf(files, cleanPath(toPath));
+  const pkg = toModule.package;
+  if (!pkg || pkg.kind !== 'domain' || !toModule.entryPoint) return undefined;
+  if (fromModule.package?.dir === pkg.dir) return undefined;
+  const inside = toModule.dir.slice(pkg.dir.length + 1);
+  return inside === toModule.entryPoint ? undefined : `${pkg.name}/${inside}`;
+}
+
 /** The relative specifier of a file from another (`./x`, `../y`, a folder for its `index.ts`). */
 export function relativeFile(from: string, to: string): string {
   let rel = posix.relative(posix.dirname(from), to).replace(SOURCE_EXT, '');
@@ -260,16 +281,20 @@ function visitSources(tree: Tree, dir: string, visit: (path: string) => void): v
 }
 
 /**
- * The file an import declaration resolves to, if it is a workspace source. Resolves by hand when the
+ * The file an import or re-export resolves to, if it is a workspace source. Resolves by hand when the
  * program's cache does not (a file changed under it), so an edited barrel still resolves.
  */
-export function resolvedWorkspaceFile(decl: ImportDeclaration): SourceFile | undefined {
+export function resolvedWorkspaceFile(
+  decl: ImportDeclaration | ExportDeclaration,
+): SourceFile | undefined {
+  const specifier = decl.getModuleSpecifierValue();
+  if (specifier === undefined) return undefined;
   let target = decl.getModuleSpecifierSourceFile();
   if (!target) {
     const file = decl.getSourceFile();
     const project = file.getProject();
     const resolved = ts.resolveModuleName(
-      decl.getModuleSpecifierValue(),
+      specifier,
       file.getFilePath(),
       project.getCompilerOptions(),
       project.getModuleResolutionHost(),
@@ -289,7 +314,7 @@ export function declarationFileOf(spec: ImportSpecifier): SourceFile | undefined
 
 /** Where a named import's declaration lives, and whether it is a type (an interface or type alias). */
 export function resolveNamedImport(
-  spec: ImportSpecifier,
+  spec: ImportSpecifier | ExportSpecifier,
 ): { file: SourceFile; typeOnly: boolean } | undefined {
   const symbol = spec.getNameNode().getSymbol();
   const aliased = symbol?.getAliasedSymbol() ?? symbol;
@@ -374,6 +399,8 @@ export interface NormalizeOptions {
    * when absent. A dynamic import named here is rewritten even when it isn't relative (a path alias).
    */
   readonly only?: ReadonlySet<Node>;
+  /** Re-exports to rewrite when `only` is absent (a moved file's re-exports of other moved files). */
+  readonly reexports?: ReadonlySet<Node>;
 }
 
 /**
@@ -413,6 +440,37 @@ export function normalizeImports(
     }
     return true;
   };
+  // A barrel that loads this file (re-exports it, or imports something that does, at any depth):
+  // importing a value through it is a cycle, and a class extending one is `undefined` when the module
+  // first loads. The file's own module barrel and its ancestors' often do.
+  let loaders: Set<SourceFile> | undefined;
+  const loopsBack = (specifier: string, declFile: SourceFile | undefined) => {
+    const module = exportsAt(specifier)?.file;
+    if (module === undefined || module === declFile) return false;
+    loaders ??= loadersOf(file);
+    return module === file || loaders.has(module);
+  };
+  // The specifier for a name declared in `declFile`: the one Sheriff expects if it exports the name
+  // and loads no cycle, else a sub-module's barrel in another package, else `fallback`.
+  const specifierFor = (
+    name: string,
+    declFile: SourceFile | undefined,
+    target: SourceFile,
+    typeOnly: boolean,
+    fallback: string,
+  ): string => {
+    const declPath = cleanPath((declFile ?? target).getFilePath());
+    const candidates = [
+      importSpecifier(tsws, fromPath, declPath),
+      subModuleSpecifier(tsws, fromPath, declPath),
+    ];
+    for (const candidate of candidates) {
+      if (candidate === undefined || !provides(candidate, name, declFile)) continue;
+      if (!typeOnly && loopsBack(candidate, declFile)) continue;
+      return candidate;
+    }
+    return fallback;
+  };
   for (const decl of file.getImportDeclarations()) {
     if (options.only && !options.only.has(decl)) continue;
     const target = resolvedWorkspaceFile(decl);
@@ -432,35 +490,32 @@ export function normalizeImports(
     const moduleSpecifier = importSpecifier(tsws, fromPath, cleanPath(target.getFilePath()));
     if (defaultImport) {
       const declFile = barrelExports(target).get('default');
-      const ok = moduleSpecifier === current || provides(moduleSpecifier, 'default', declFile);
+      const ok =
+        moduleSpecifier === current ||
+        (provides(moduleSpecifier, 'default', declFile) && !loopsBack(moduleSpecifier, declFile));
       group(ok ? moduleSpecifier : current).defaultImport = defaultImport;
     }
     if (namespaceImport) {
-      const ok = moduleSpecifier === current || covers(moduleSpecifier, target);
+      const ok =
+        moduleSpecifier === current ||
+        (covers(moduleSpecifier, target) && !loopsBack(moduleSpecifier, target));
       group(ok ? moduleSpecifier : current).namespaceImport = namespaceImport;
     }
     for (const spec of decl.getNamedImports()) {
       const name = spec.getName();
       const resolved = resolveNamedImport(spec);
       const declFile = resolved?.file ?? options.movedSymbols?.get(name);
-      let specifier = importSpecifier(
-        tsws,
-        fromPath,
-        cleanPath((declFile ?? target).getFilePath()),
-      );
-      // Not exported there: the import keeps its path, or names the declaring file if the path
-      // lost the name (a moved symbol its old barrel no longer exports).
-      if (specifier !== current && !provides(specifier, name, declFile)) {
-        specifier =
-          provides(current, name, declFile) || !declFile
-            ? current
-            : relativeFile(fromPath, cleanPath(declFile.getFilePath()));
-      }
-      group(specifier).named.push({
-        name,
-        alias: spec.getAliasNode()?.getText(),
-        type: spec.isTypeOnly() || (resolved?.typeOnly ?? false),
-      });
+      const type = spec.isTypeOnly() || (resolved?.typeOnly ?? false);
+      // Nowhere better: the import keeps its path, or names the declaring file if the path lost the
+      // name (a moved symbol its old barrel no longer exports) or loads a cycle.
+      const keep =
+        !declFile ||
+        (provides(current, name, declFile) &&
+          (type || decl.isTypeOnly() || !loopsBack(current, declFile)))
+          ? current
+          : relativeFile(fromPath, cleanPath(declFile.getFilePath()));
+      const specifier = specifierFor(name, declFile, target, type || decl.isTypeOnly(), keep);
+      group(specifier).named.push({ name, alias: spec.getAliasNode()?.getText(), type });
     }
     if (groups.size === 0) {
       // A side-effect import: only its specifier can change, to a module that still loads it.
@@ -479,6 +534,36 @@ export function normalizeImports(
     decl.replaceWithText(after);
     changes.push({ file: fromPath, before, after });
   }
+  // Re-exports (`export { X } from 'cart-data'`) the move touched: like imports, all of a statement
+  // or none of it.
+  for (const decl of file.getExportDeclarations()) {
+    if (!(options.only ?? options.reexports)?.has(decl)) continue;
+    const target = resolvedWorkspaceFile(decl);
+    if (!target) continue;
+    const current = decl.getModuleSpecifierValue()!;
+    const targetPath = cleanPath(target.getFilePath());
+    const named = decl.getNamedExports();
+    const candidates = [
+      importSpecifier(tsws, fromPath, targetPath),
+      subModuleSpecifier(tsws, fromPath, targetPath),
+    ].filter((c): c is string => c !== undefined && c !== current);
+    const fits = (candidate: string) => {
+      if (named.length === 0) return covers(candidate, target) && !loopsBack(candidate, target);
+      return named.every((spec) => {
+        const resolved = resolveNamedImport(spec);
+        const typeOnly = decl.isTypeOnly() || spec.isTypeOnly() || (resolved?.typeOnly ?? false);
+        return (
+          provides(candidate, spec.getName(), resolved?.file) &&
+          (typeOnly || !loopsBack(candidate, resolved?.file))
+        );
+      });
+    };
+    const specifier = candidates.find(fits);
+    if (!specifier) continue;
+    const before = decl.getText();
+    decl.setModuleSpecifier(specifier);
+    changes.push({ file: fromPath, before, after: decl.getText() });
+  }
   // Dynamic imports (`loadComponent: () => import('../feature/cart-page')`): only the specifier.
   for (const call of file.getDescendantsOfKind(SyntaxKind.CallExpression)) {
     if (call.getExpression().getKind() !== SyntaxKind.ImportKeyword) continue;
@@ -489,10 +574,13 @@ export function normalizeImports(
     if (!current.startsWith('.') && !options.only) continue;
     const resolved = resolveImport(tsws, fromPath, current);
     if (!resolved) continue;
-    const specifier = importSpecifier(tsws, fromPath, resolved);
-    if (specifier === current) continue;
     const target = tsws.project.getSourceFile('/' + resolved);
-    if (target && !covers(specifier, target)) continue;
+    // Lazy, so a barrel that loads this file is no cycle at load time.
+    const specifier = [
+      importSpecifier(tsws, fromPath, resolved),
+      subModuleSpecifier(tsws, fromPath, resolved),
+    ].find((c) => c !== undefined && (!target || covers(c, target)));
+    if (specifier === undefined || specifier === current) continue;
     const before = call.getText();
     arg.setLiteralValue(specifier);
     changes.push({ file: fromPath, before, after: call.getText() });
@@ -519,13 +607,45 @@ function specifierExports(
   };
 }
 
+/** Every workspace source whose loading loads `file` at run time, directly or through others. */
+function loadersOf(file: SourceFile): Set<SourceFile> {
+  const loaders = new Set<SourceFile>();
+  const queue = [file];
+  while (queue.length > 0) {
+    const current = queue.pop()!;
+    for (const ref of current.getReferencingSourceFiles()) {
+      if (loaders.has(ref) || !loadsAtRunTime(ref, current)) continue;
+      loaders.add(ref);
+      queue.push(ref);
+    }
+  }
+  return loaders;
+}
+
+/** Whether a file imports or re-exports another other than only as types (which are erased). */
+function loadsAtRunTime(from: SourceFile, to: SourceFile): boolean {
+  for (const decl of from.getImportDeclarations()) {
+    if (decl.isTypeOnly()) continue;
+    const named = decl.getNamedImports();
+    const onlyTypes =
+      named.length > 0 &&
+      named.every((n) => n.isTypeOnly()) &&
+      !decl.getDefaultImport() &&
+      !decl.getNamespaceImport();
+    if (!onlyTypes && resolvedWorkspaceFile(decl) === to) return true;
+  }
+  return from
+    .getExportDeclarations()
+    .some((decl) => !decl.isTypeOnly() && resolvedWorkspaceFile(decl) === to);
+}
+
 /** Whether loading a module loads a file: it is the file, or re-exports from it (through barrels). */
 function reexports(module: SourceFile, file: SourceFile, seen = new Set<SourceFile>()): boolean {
   if (module === file) return true;
   if (seen.has(module)) return false;
   seen.add(module);
   return module.getExportDeclarations().some((e) => {
-    const next = e.getModuleSpecifierSourceFile();
+    const next = resolvedWorkspaceFile(e);
     return next !== undefined && reexports(next, file, seen);
   });
 }

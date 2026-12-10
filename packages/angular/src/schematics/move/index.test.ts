@@ -303,6 +303,143 @@ describe('move', () => {
     expect(tree.readText('apps/web/src/app/cart.routes.ts')).toContain("import('@acme/cart/data')");
   });
 
+  it('never routes a value import through a barrel that loads the importer', async () => {
+    const tree = await oldLibrary();
+    // items/ is a sub-module; its store extends a base class that sits in the layer's own module,
+    // whose barrel re-exports items/.
+    tree.overwrite(
+      'libs/cart-data/src/lib/index.ts',
+      "export * from './cart.store';\nexport * from './store-base';\nexport * from './items';\n",
+    );
+    tree.create('libs/cart-data/src/lib/store-base.ts', 'export class StoreBase {}\n');
+    tree.create('libs/cart-data/src/lib/items/index.ts', "export * from './item.store';\n");
+    tree.create(
+      'libs/cart-data/src/lib/items/item.store.ts',
+      "import { StoreBase } from '../store-base';\nimport type { CartStore } from '../cart.store';\n\nexport class ItemStore extends StoreBase {\n  cart?: CartStore;\n}\n",
+    );
+    const plan = planFromOptions(tree, {
+      from: 'libs/cart-data/src/lib',
+      to: 'packages/cart/data',
+    });
+    performMove(tree, { files: plan.files, symbols: [] });
+    const store = tree.readText('packages/cart/data/items/item.store.ts');
+    // The value import names its file; the type import may use the barrel (erased at run time).
+    expect(store).toContain("import { StoreBase } from '../store-base';");
+    expect(store).toContain("import type { CartStore } from '..';");
+  });
+
+  it('never routes a value import through a barrel that loads the importer by importing it', async () => {
+    const tree = await oldLibrary();
+    // The barrel does not re-export items/; it re-exports a view that imports the store.
+    tree.overwrite(
+      'libs/cart-data/src/lib/index.ts',
+      "export * from './cart.store';\nexport * from './store-base';\nexport * from './cart-view';\n",
+    );
+    tree.create('libs/cart-data/src/lib/store-base.ts', 'export class StoreBase {}\n');
+    tree.create(
+      'libs/cart-data/src/lib/cart-view.ts',
+      "import { ItemStore } from './items';\n\nexport const view = ItemStore;\n",
+    );
+    tree.create('libs/cart-data/src/lib/items/index.ts', "export * from './item.store';\n");
+    tree.create(
+      'libs/cart-data/src/lib/items/item.store.ts',
+      "import { StoreBase } from '../store-base';\n\nexport class ItemStore extends StoreBase {}\n",
+    );
+    const plan = planFromOptions(tree, {
+      from: 'libs/cart-data/src/lib',
+      to: 'packages/cart/data',
+    });
+    performMove(tree, { files: plan.files, symbols: [] });
+    expect(tree.readText('packages/cart/data/items/item.store.ts')).toContain(
+      "import { StoreBase } from '../store-base';",
+    );
+  });
+
+  it('repoints re-exports, and imports of a library moved below a layer to its sub-module barrel', async () => {
+    const tree = await oldLibrary();
+    // A second old library, moved into a folder of the layer, not onto it.
+    tree.create(
+      'libs/cart-extras/package.json',
+      JSON.stringify({ name: 'cart-extras', version: '0.0.1' }),
+    );
+    tree.create('libs/cart-extras/src/public-api.ts', "export * from './lib';\n");
+    tree.create(
+      'libs/cart-extras/src/lib/index.ts',
+      "export { CartStore } from 'cart-data';\nexport * from './extra';\n",
+    );
+    tree.create('libs/cart-extras/src/lib/extra.ts', 'export const extra = 1;\n');
+    tree.create(
+      'legacy/orders/src/reexports.ts',
+      "export { CartStore } from 'cart-data';\nexport * from 'cart-extras';\n",
+    );
+    tree.create(
+      'apps/web/src/app/extras.ts',
+      "import { extra } from 'cart-extras';\n\nexport const value = extra;\n",
+    );
+    tree.overwrite(
+      'tsconfig.json',
+      tree
+        .readText('tsconfig.json')
+        .replace(
+          '"paths": {',
+          '"paths": {\n      "cart-extras": ["./libs/cart-extras/src/public-api.ts"],',
+        ),
+    );
+    const data = planFromOptions(tree, {
+      from: 'libs/cart-data/src/lib',
+      to: 'packages/cart/data',
+    });
+    performMove(tree, {
+      files: {
+        ...data.files,
+        'libs/cart-data/src/public-api.ts': 'packages/cart/data/public-api.ts',
+        'libs/cart-extras/src/lib/index.ts': 'packages/cart/data/extras/index.ts',
+        'libs/cart-extras/src/lib/extra.ts': 'packages/cart/data/extras/extra.ts',
+        'libs/cart-extras/src/public-api.ts': 'packages/cart/data/extras/public-api.ts',
+      },
+      symbols: [],
+    });
+    // Inside the package: the layer's barrel, kept although it points outside the sub-module.
+    expect(tree.readText('packages/cart/data/extras/index.ts')).toBe(
+      "export { CartStore } from '..';\nexport * from './extra';\n",
+    );
+    expect(tree.readText('legacy/orders/src/reexports.ts')).toBe(
+      "export { CartStore } from '@acme/cart/data';\nexport * from '@acme/cart/data/extras';\n",
+    );
+    expect(tree.readText('apps/web/src/app/extras.ts')).toContain(
+      "import { extra } from '@acme/cart/data/extras';",
+    );
+  });
+
+  it('splits a library across layers, each name imported from where it is declared', async () => {
+    const tree = await oldLibrary();
+    // cart-data's entry and barrel stay in data; its store moves to a feature sub-module. The
+    // manifest lists the entry (which re-exports every name) after the store.
+    tree.overwrite(
+      'libs/cart-data/src/lib/index.ts',
+      "export * from './cart.store';\nexport * from './cart.token';\n",
+    );
+    tree.create('libs/cart-data/src/lib/cart.token.ts', "export const CART_TOKEN = 'cart';\n");
+    tree.overwrite(
+      'legacy/orders/src/orders.ts',
+      "import { CartStore, CART_TOKEN } from 'cart-data';\n\nexport const orders = [CartStore, CART_TOKEN];\n",
+    );
+    tree.create('packages/cart/feature/index.ts', 'export {};\n');
+    tree.create('packages/cart/feature/cart-page/index.ts', "export * from './cart.store';\n");
+    performMove(tree, {
+      files: {
+        'libs/cart-data/src/lib/cart.store.ts': 'packages/cart/feature/cart-page/cart.store.ts',
+        'libs/cart-data/src/lib/cart.token.ts': 'packages/cart/data/cart.token.ts',
+        'libs/cart-data/src/lib/index.ts': 'packages/cart/data/index.ts',
+        'libs/cart-data/src/public-api.ts': 'packages/cart/data/public-api.ts',
+      },
+      symbols: [],
+    });
+    const orders = tree.readText('legacy/orders/src/orders.ts');
+    expect(orders).toContain("import { CartStore } from '@acme/cart/feature/cart-page';");
+    expect(orders).toContain("import { CART_TOKEN } from '@acme/cart/data';");
+  });
+
   it('refuses a target that exists and is more than an empty barrel', async () => {
     const tree = await oldLibrary();
     tree.overwrite('packages/cart/data/index.ts', 'export const x = 1;\n');
