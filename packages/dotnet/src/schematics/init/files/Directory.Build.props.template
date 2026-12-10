@@ -14,9 +14,8 @@
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <!-- Warnings fail the build. That includes packages with a known vulnerability (NuGet audit,
-         NU1901-NU1904), checked for direct and transitive packages. -->
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Packages with a known vulnerability show as build warnings (NuGet audit, NU1901-NU1904),
+         checked for direct and transitive packages. Warnings never fail the build. -->
     <NuGetAudit>true</NuGetAudit>
     <NuGetAuditMode>all</NuGetAuditMode>
   </PropertyGroup>

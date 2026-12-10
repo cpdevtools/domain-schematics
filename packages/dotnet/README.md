@@ -69,7 +69,7 @@ What `init` writes:
 
 | File                        | What                                                                                                                       |
 | --------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
-| `Directory.Build.props`     | Target framework, latest C#, nullable, implicit usings; warnings and vulnerable packages (NuGet audit, transitive) fail the build |
+| `Directory.Build.props`     | Target framework, latest C#, nullable, implicit usings; vulnerable packages (NuGet audit, transitive) show as build warnings, and warnings never fail the build |
 | `Directory.Packages.props`  | Central package versions, with NsDepCop                                                                                    |
 | `nuget.config`              | nuget.org, with package source mapping                                                                                     |
 | `.editorconfig`             | C# style and formatting                                                                                                    |
