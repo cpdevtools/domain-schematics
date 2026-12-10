@@ -6,7 +6,6 @@ import {
   type Tree,
 } from '@angular-devkit/schematics';
 import {
-  ASPNETCORE,
   SERVICE_SEGMENT,
   TESTS_SEGMENT,
   VERSIONS,
@@ -41,15 +40,13 @@ export function tests(): Rule {
       const serviceProject = `${config.rootNamespace}.${SERVICE_SEGMENT}`;
       const service = others.includes(serviceProject);
       const libraries = others.filter((p) => p !== serviceProject);
-      const mvcTestingVersion = ASPNETCORE[config.framework];
-      if (service && !mvcTestingVersion) {
-        throw new SchematicsException(
-          `No Microsoft.AspNetCore.Mvc.Testing version known for ${config.framework} (known: ${Object.keys(ASPNETCORE).join(', ')}).`,
-        );
-      }
       const rootPackage = readJsonIfExists<{ name?: string }>(tree, 'package.json');
       const dependencies = others
-        .map((p) => readJsonIfExists<{ name?: string }>(tree, `${projectDir(config, p)}/package.json`)?.name)
+        .map(
+          (p) =>
+            readJsonIfExists<{ name?: string }>(tree, `${projectDir(config, p)}/package.json`)
+              ?.name,
+        )
         .filter((name): name is string => !!name);
 
       const vars = {
@@ -61,10 +58,12 @@ export function tests(): Rule {
         dependencies,
       };
       generateFiles(tree, templates(__dirname), dir, vars);
-      if (libraries.length > 0) generateFiles(tree, templates(__dirname, 'files-library'), dir, vars);
+      if (libraries.length > 0)
+        generateFiles(tree, templates(__dirname, 'files-library'), dir, vars);
       if (service) generateFiles(tree, templates(__dirname, 'files-service'), dir, vars);
       ensurePackageVersion(tree, 'xunit.v3', VERSIONS.xunitV3);
-      if (service) ensurePackageVersion(tree, 'Microsoft.AspNetCore.Mvc.Testing', mvcTestingVersion);
+      if (service)
+        ensurePackageVersion(tree, 'Microsoft.AspNetCore.Mvc.Testing', VERSIONS.aspNetCore);
       ensureWorkspacePackages(tree, `${config.projects}/*`);
 
       context.logger.info(
