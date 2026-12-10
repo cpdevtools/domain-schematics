@@ -7,6 +7,7 @@ import {
 } from '@angular-devkit/schematics';
 import {
   commandName,
+  ensureLines,
   formatFiles,
   generateFiles,
   readJsonIfExists,
@@ -15,7 +16,6 @@ import {
 import { join } from 'node:path';
 import { isSeq, parseDocument, Scalar, stringify } from 'yaml';
 import { repoTarget } from '../../repo';
-import { ensureLines } from '../../text';
 import {
   ACTIONS,
   GITIGNORE_LINES,
@@ -266,7 +266,8 @@ function sortPackageKeys(tree: Tree): void {
   if (text !== tree.readText('package.json')) tree.overwrite('package.json', text);
 }
 
-function addMissing<T>(existing: unknown, defaults: Record<string, T>): Record<string, T> {
+/** The entries of `defaults` that `existing` (an object, or nothing) has no key for, added to it. */
+export function addMissing<T>(existing: unknown, defaults: Record<string, T>): Record<string, T> {
   const current = (existing ?? {}) as Record<string, T>;
   return {
     ...current,
@@ -274,8 +275,14 @@ function addMissing<T>(existing: unknown, defaults: Record<string, T>): Record<s
   };
 }
 
-/** pnpm-workspace.yaml's minimumReleaseAgeExclude: the prerelease toolchain, by name. */
-function ensureReleaseAgeExclude(tree: Tree): void {
+/**
+ * pnpm-workspace.yaml's minimumReleaseAgeExclude with `names` added to it: by default the
+ * prerelease toolchain. A collection building on `init` passes its own packages on top.
+ */
+export function ensureReleaseAgeExclude(
+  tree: Tree,
+  names: readonly string[] = RELEASE_AGE_EXCLUDE,
+): void {
   const path = 'pnpm-workspace.yaml';
   const doc = parseDocument(tree.exists(path) ? tree.readText(path) : '');
   let list = doc.get('minimumReleaseAgeExclude');
@@ -303,7 +310,7 @@ function ensureReleaseAgeExclude(tree: Tree): void {
   const present = new Set(
     seq.items.map((item) => String((item as { value?: unknown }).value ?? item)),
   );
-  for (const name of RELEASE_AGE_EXCLUDE) {
+  for (const name of names) {
     if (!present.has(name)) seq.add(doc.createNode(name));
   }
   const text = doc.toString();

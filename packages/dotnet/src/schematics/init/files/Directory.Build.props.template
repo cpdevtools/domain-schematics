@@ -10,7 +10,7 @@
 
   <!-- Settings every project shares. Project files keep only what is theirs. -->
   <PropertyGroup>
-    <TargetFramework><%= framework %></TargetFramework>
+    <TargetFramework>net11.0</TargetFramework>
     <LangVersion>latest</LangVersion>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>

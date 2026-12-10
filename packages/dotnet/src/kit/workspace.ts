@@ -11,8 +11,6 @@ export interface DotnetDomainsConfig {
   readonly rootNamespace: string;
   /** The folder holding the projects (`projects`): `projects/<Project>/src/<Project>.csproj`. */
   readonly projects: string;
-  /** The target framework every project shares (`net11.0`), set in `Directory.Build.props`. */
-  readonly framework: string;
 }
 
 /** The key under which the config sits in the root `package.json`. */
@@ -20,7 +18,6 @@ export const CONFIG_KEY = 'dotnetDomains';
 
 export const DEFAULT_CONFIG: Omit<DotnetDomainsConfig, 'rootNamespace'> = {
   projects: 'projects',
-  framework: 'net11.0',
 };
 
 /** The namespace segment of the service project under the root namespace. */

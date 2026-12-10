@@ -1,5 +1,5 @@
-// Copies what tsc does not: the collection and schema JSON files, the migration manifest and every
-// `files/` template folder, from src/ into dist/ at the same relative paths.
+// Copies what tsc does not: the collection and schema JSON files and every `files/` and
+// `files-*/` template folder, from src/ into dist/ at the same relative paths.
 import { cpSync, mkdirSync, readdirSync, statSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';

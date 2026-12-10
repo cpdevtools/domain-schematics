@@ -112,7 +112,7 @@ What `service` writes:
 | `src/config.nsdepcop`      | Its endpoints (`<Root>.Api.*`) and `Program.cs` (the global namespace) may not use a Data layer                                                                                                   |
 | `src/appsettings.json`     | Logging levels and allowed hosts                                                                                                                                                                  |
 | `package.json`             | `build`, `start`, `format`, `fix` and `github.actions.build`                                                                                                                                      |
-| `Directory.Packages.props` | `Microsoft.AspNetCore.OpenApi` for the workspace's framework (10.x for `net10.0`, 11.x for `net11.0`) and NsDepCop, when missing                                                                  |
+| `Directory.Packages.props` | `Microsoft.AspNetCore.OpenApi` (11.x) and NsDepCop, when missing                                                                                                                                  |
 
 What `tests` writes:
 
@@ -124,7 +124,7 @@ What `tests` writes:
 | `src/Support/ApiTestHost.cs`     | With the service: the service's own `Program`, in memory, in the Production environment                                                                                  |
 | `src/OpenApiDocumentTests.cs`    | With the service: it starts and serves `/openapi/v1.json`                                                                                                                |
 | `package.json`                   | `build`, `test`, `format`, `fix`, `github.actions.build` and `github.actions.test`; the projects' packages as `workspace:*` dependencies                                 |
-| `Directory.Packages.props`       | xunit.v3, and `Microsoft.AspNetCore.Mvc.Testing` for the workspace's framework, when missing                                                                             |
+| `Directory.Packages.props`       | xunit.v3, and `Microsoft.AspNetCore.Mvc.Testing` (11.x), when missing                                                                                                    |
 
 Run it after the projects it tests: projects created later are not added to it. With no projects it
 has no tests, and `dotnet test` fails (exit code 8) until it has one.
@@ -134,8 +134,7 @@ The config:
 ```json
 "dotnetDomains": {
   "rootNamespace": "Acme.Orders",
-  "projects": "projects",
-  "framework": "net11.0"
+  "projects": "projects"
 }
 ```
 

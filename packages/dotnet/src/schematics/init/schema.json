@@ -12,10 +12,6 @@
     "projects": {
       "type": "string",
       "description": "The folder holding the projects. Default: projects."
-    },
-    "framework": {
-      "type": "string",
-      "description": "The target framework every project shares. Default: net11.0."
     }
   }
 }
