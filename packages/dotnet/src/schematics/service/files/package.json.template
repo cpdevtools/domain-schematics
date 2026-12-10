@@ -7,6 +7,7 @@
     "build": "dotnet build src/",
     "fix": "dotnet csharpier format src/",
     "format": "dotnet csharpier format src/",
+    "git.pre-commit": "pnpm run format && git add .",
     "github.actions.build": "dotnet build src/ -c Release",
     "start": "dotnet run --project src/"
   }<% if (dependencies.length > 0) { %>,

@@ -18,6 +18,13 @@ semverGroups:
     packages:
       - '**'
 
+sortAz:
+  - contributors
+  - dependencies
+  - devDependencies
+  - keywords
+  - peerDependencies
+
 sortFirst:
   - name
   - version

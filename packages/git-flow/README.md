@@ -34,13 +34,13 @@ they are missing, so running it again changes nothing. It works in an empty fold
 | `.gitignore`                                                                       | `node_modules/` and `.wireit/`, when missing                                                                                                                                                                                                |
 | `.prettierignore`                                                                  | `pnpm-lock.yaml`, also in a file that was there: prettier would rewrite the lockfile pnpm writes                                                                                                                                            |
 
-| Option         | Default                                                                    |                                                                                                   |
-| -------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
-| `<repo>`       | The root package.json's repository, its name without the scope, the folder | The GitHub repo's name                                                                            |
-| `--owner`      | The root package.json's repository                                         | The GitHub user or organization                                                                   |
-| `--scope`      | `@<owner>`, lower-cased                                                    | The npm scope of the repo's packages; `.npmrc` maps it to GitHub Packages when it publishes there |
-| `--registries` | `github-npm`                                                               | Comma-separated: `github-npm`, `github-nuget`, `ghcr`, `npm`, `nuget`                             |
-| `--version`    | `0.1.0-alpha.0`                                                            | The first version                                                                                 |
+| Option         | Default                                                                                         |                                                                                                   |
+| -------------- | ----------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `<repo>`       | The root package.json's repository, its name without the scope, the folder                      | The GitHub repo's name                                                                            |
+| `--owner`      | The root package.json's repository                                                              | The GitHub user or organization                                                                   |
+| `--scope`      | `@<owner>`, lower-cased                                                                         | The npm scope of the repo's packages; `.npmrc` maps it to GitHub Packages when it publishes there |
+| `--registries` | `github-nuget` in a .NET workspace (a `dotnetDomains` block in package.json), else `github-npm` | Comma-separated: `github-npm`, `github-nuget`, `ghcr`, `npm`, `nuget`                             |
+| `--version`    | `0.1.0-alpha.0`                                                                                 | The first version                                                                                 |
 
 ### Building on `init`
 

@@ -16,6 +16,7 @@ describe('init', () => {
       '<NuGetAuditMode>all</NuGetAuditMode>',
     );
     expect(tree.readText('Directory.Build.props')).not.toContain('TreatWarningsAsErrors');
+    expect(tree.readText('.copilotignore')).toContain('**/bin/\n**/obj/\n');
     expect(tree.readText('Directory.Packages.props')).toContain(
       '<PackageVersion Include="NsDepCop" Version="3.3.0" />',
     );

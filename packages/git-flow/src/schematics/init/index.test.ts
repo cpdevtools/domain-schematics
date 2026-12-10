@@ -61,6 +61,9 @@ describe('init', () => {
       .filter((l) => !l.startsWith('#'));
     expect(npmrcSettings.join('\n')).not.toContain('_authToken');
     expect(tree.readText('.husky/pre-commit')).toContain('syncpack format');
+    expect(tree.readText('.husky/pre-commit')).toContain(
+      'pnpm run -r --if-present git.pre-commit\ngit add -u',
+    );
     expect(tree.exists('.prettierrc')).toBe(true);
     expect(tree.readText('.prettierignore')).toContain('pnpm-lock.yaml\n');
     expect(tree.exists('.syncpackrc.yml')).toBe(true);
@@ -91,6 +94,28 @@ describe('init', () => {
     expect(Object.keys(registries)).toEqual(['github-nuget', 'ghcr', 'github-npm']);
     expect(registries['github-nuget'].url).toBe('https://nuget.pkg.github.com/Acme/index.json');
     expect(registries.ghcr.namespace).toBe('acme');
+  });
+
+  it('Init_DotnetWorkspace_WritesTheNuGetRegistryAlone', async () => {
+    const tree = emptyTree();
+    tree.create(
+      'package.json',
+      JSON.stringify({ dotnetDomains: { rootNamespace: 'Acme.Orders' } }),
+    );
+    const result = await runSchematic('init', { owner: 'Acme', repo: 'orders' }, tree);
+    const { registries } = parse(result.readText('.publish/registries.yml'));
+    expect(Object.keys(registries)).toEqual(['github-nuget']);
+  });
+
+  it('Init_Empty_WritesSortAzWithoutScripts', async () => {
+    const tree = await runSchematic('init', { owner: 'Acme', repo: 'orders' }, emptyTree());
+    expect(parse(tree.readText('.syncpackrc.yml')).sortAz).toEqual([
+      'contributors',
+      'dependencies',
+      'devDependencies',
+      'keywords',
+      'peerDependencies',
+    ]);
   });
 
   it('names only the toolchain scope in .npmrc without GitHub npm', async () => {

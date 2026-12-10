@@ -7,4 +7,6 @@ if git ls-files -z pnpm-lock.yaml package.json '*/package.json' | xargs -0 -r gr
 fi
 
 syncpack format
+# Per-project steps: a project's `git.pre-commit` script (formatting its sources, say).
+pnpm run -r --if-present git.pre-commit
 git add -u

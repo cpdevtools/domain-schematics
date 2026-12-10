@@ -81,6 +81,7 @@ export default init;
 export function expectedFiles(config: DotnetDomainsConfig): string[] {
   return [
     '/.config/dotnet-tools.json',
+    '/.copilotignore',
     '/.editorconfig',
     '/Directory.Build.props',
     '/Directory.Packages.props',
