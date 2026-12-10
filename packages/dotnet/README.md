@@ -72,6 +72,7 @@ What `init` writes:
 | `Directory.Build.props`     | Target framework, latest C#, nullable, implicit usings; vulnerable packages (NuGet audit, transitive) show as build warnings, and warnings never fail the build |
 | `Directory.Packages.props`  | Central package versions, with NsDepCop                                                                                                                         |
 | `nuget.config`              | nuget.org, with package source mapping                                                                                                                          |
+| `.copilotignore`            | What Copilot leaves out: `node_modules/`, build outputs and lock files                                                                                          |
 | `.editorconfig`             | C# style and formatting                                                                                                                                         |
 | `.config/dotnet-tools.json` | CSharpier                                                                                                                                                       |
 | `global.json`               | Microsoft.Testing.Platform as the test runner (xunit v3)                                                                                                        |

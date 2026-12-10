@@ -1,0 +1,10 @@
+# Dependencies
+node_modules/
+
+# .NET build outputs
+**/bin/
+**/obj/
+
+# Lock files
+pnpm-lock.yaml
+package-lock.json

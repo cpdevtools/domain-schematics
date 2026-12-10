@@ -38,17 +38,28 @@ describe('library', () => {
     const workspace = await initialized();
     workspace.overwrite(
       'package.json',
-      JSON.stringify({ ...readJsonFile(workspace, 'package.json'), name: '@acme/webservice-orders' }),
+      JSON.stringify({
+        ...readJsonFile(workspace, 'package.json'),
+        name: '@acme/webservice-orders',
+      }),
     );
-    const tree = await runSchematic('library', { name: 'Integrations', packable: false }, workspace);
-    const csproj = tree.readText('projects/Acme.Orders.Integrations/src/Acme.Orders.Integrations.csproj');
+    const tree = await runSchematic(
+      'library',
+      { name: 'Integrations', packable: false },
+      workspace,
+    );
+    const csproj = tree.readText(
+      'projects/Acme.Orders.Integrations/src/Acme.Orders.Integrations.csproj',
+    );
     expect(csproj).toContain('<RootNamespace>Acme.Orders.Integrations</RootNamespace>');
     expect(csproj).toContain('<IsPackable>false</IsPackable>');
     expect(csproj).not.toContain('PackageId');
     expect(csproj).not.toContain('DebugType');
     expect(tree.exists('projects/Acme.Orders.Integrations/release-artifacts.yml')).toBe(false);
     expect(
-      readJsonFile(tree, 'projects/Acme.Orders.Integrations/package.json').scripts['github.actions.pack'],
+      readJsonFile(tree, 'projects/Acme.Orders.Integrations/package.json').scripts[
+        'github.actions.pack'
+      ],
     ).toBeUndefined();
     expect(readJsonFile(tree, 'projects/Acme.Orders.Integrations/package.json').name).toBe(
       '@acme/orders-integrations',
@@ -61,9 +72,9 @@ describe('library', () => {
     expect(tree.readText('projects/Acme.Orders/release-artifacts.yml')).toContain(
       'artifacts:\n  - type: dotnet-lib\n    name: Acme.Orders\n    project: src/Acme.Orders.csproj\n    registries:\n      - github-nuget\n',
     );
-    expect(readJsonFile(tree, 'projects/Acme.Orders/package.json').scripts['github.actions.pack']).toBe(
-      'gitflow pack',
-    );
+    expect(
+      readJsonFile(tree, 'projects/Acme.Orders/package.json').scripts['github.actions.pack'],
+    ).toBe('gitflow pack');
     const csproj = tree.readText('projects/Acme.Orders/src/Acme.Orders.csproj');
     expect(csproj).toContain('<DebugType>embedded</DebugType>');
     expect(csproj).toContain('<EmbedAllSources>true</EmbedAllSources>');
@@ -106,13 +117,40 @@ describe('library', () => {
     expect(yaml).toContain('projects/*');
   });
 
+  it('Library_WorkspaceWithOtherKeys_PutsPackagesFirst', async () => {
+    const workspace = await initialized();
+    workspace.create('pnpm-workspace.yaml', 'minimumReleaseAgeExclude:\n  - tool\n');
+    const tree = await runSchematic('library', {}, workspace);
+    expect(tree.readText('pnpm-workspace.yaml')).toBe(
+      'packages:\n  - projects/*\nminimumReleaseAgeExclude:\n  - tool\n',
+    );
+  });
+
+  it('Library_RepositoryInPackageJson_WritesPackageProjectUrl', async () => {
+    const workspace = await initialized();
+    workspace.overwrite(
+      'package.json',
+      JSON.stringify({
+        ...readJsonFile(workspace, 'package.json'),
+        repository: 'git+https://github.com/acme/orders.git',
+      }),
+    );
+    const tree = await runSchematic('library', {}, workspace);
+    expect(tree.readText('projects/Acme.Orders/src/Acme.Orders.csproj')).toContain(
+      '<PackageProjectUrl>https://github.com/acme/orders</PackageProjectUrl>',
+    );
+  });
+
   it('keeps a package version the workspace already has', async () => {
     const workspace = await initialized();
     workspace.overwrite(
       'Directory.Packages.props',
       workspace
         .readText('Directory.Packages.props')
-        .replace('</ItemGroup>', '  <PackageVersion Include="Injectio" Version="6.0.0" />\n  </ItemGroup>'),
+        .replace(
+          '</ItemGroup>',
+          '  <PackageVersion Include="Injectio" Version="6.0.0" />\n  </ItemGroup>',
+        ),
     );
     const tree = await runSchematic('library', {}, workspace);
     const props = tree.readText('Directory.Packages.props');

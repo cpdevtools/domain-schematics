@@ -10,6 +10,7 @@ import {
   ensureLines,
   formatFiles,
   generateFiles,
+  readJsonIfExists,
   updateJson,
 } from '@cpdevtools/schematics-kit';
 import { join } from 'node:path';
@@ -97,7 +98,11 @@ export function init(options: InitOptions): Rule {
     (tree: Tree, context: SchematicContext) => {
       const { owner, name } = repoTarget(tree, options, 'init');
       const scope = normalizeScope(options.scope ?? owner);
-      const registries = registryEntries(options.registries ?? 'github-npm', owner, scope);
+      const registries = registryEntries(
+        options.registries ?? defaultRegistries(tree),
+        owner,
+        scope,
+      );
       const setupSteps = options.setupSteps ?? [];
 
       generateFiles(
@@ -132,6 +137,15 @@ export function init(options: InitOptions): Rule {
 }
 
 export default init;
+
+/**
+ * The registries a repo publishes to when none are named: GitHub NuGet for a .NET workspace (a
+ * root package.json with a `dotnetDomains` block), GitHub npm otherwise.
+ */
+function defaultRegistries(tree: Tree): string {
+  const root = readJsonIfExists<Record<string, unknown>>(tree, 'package.json');
+  return root && 'dotnetDomains' in root ? 'github-nuget' : 'github-npm';
+}
 
 /** `@acme` from `acme`, `@acme` or `Acme`. */
 function normalizeScope(scope: string): string {

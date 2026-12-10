@@ -48,7 +48,10 @@ export function library(options: LibraryOptions): Rule {
       if (tree.exists(`${dir}/src/${project}.csproj`)) {
         throw new SchematicsException(`${dir}/src/${project}.csproj already exists.`);
       }
-      const rootPackage = readJsonIfExists<{ name?: string }>(tree, 'package.json');
+      const rootPackage = readJsonIfExists<{ name?: string; repository?: unknown }>(
+        tree,
+        'package.json',
+      );
       const packable = options.packable ?? true;
       const description = options.description?.trim() || undefined;
 
@@ -58,6 +61,7 @@ export function library(options: LibraryOptions): Rule {
         packable,
         description,
         xmlDescription: description === undefined ? undefined : escapeXml(description),
+        projectUrl: projectUrl(rootPackage?.repository),
         packageName: projectPackageName(rootPackage?.name, project),
         testsProject: `${config.rootNamespace}.${TESTS_SEGMENT}`,
         registrationMethod: registrationMethod(project),
@@ -91,6 +95,17 @@ export function nugetRegistry(tree: Tree): string {
   for (const [id, registry] of Object.entries(parsed?.registries ?? {}))
     if (registry?.type === 'nuget') return id;
   return 'github-nuget';
+}
+
+/** The repo's web address from the root package.json's `repository` (a string or `{ url }`), if it is an http(s) one. */
+function projectUrl(repository: unknown): string | undefined {
+  const url =
+    typeof repository === 'string'
+      ? repository
+      : (repository as { url?: unknown } | undefined)?.url;
+  if (typeof url !== 'string') return undefined;
+  const web = url.replace(/^git\+/, '').replace(/\.git$/, '');
+  return /^https?:\/\//.test(web) ? escapeXml(web) : undefined;
 }
 
 function escapeXml(value: string): string {

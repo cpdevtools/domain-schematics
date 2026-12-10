@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Boundary rules, checked by NsDepCop at build time in every project that references the NsDepCop
-  package. A dependency that breaks one is NSDEPCOP01, an error where warnings are errors, so it
-  fails the build in the editor and in CI.
+  package. A dependency that breaks one is reported as a warning, NSDEPCOP01, in the editor and
+  in the build.
 
   Each project has its own config.nsdepcop (InheritanceDepth) that inherits these rules and adds
   its own.
