@@ -6,7 +6,6 @@ import {
   type Tree,
 } from '@angular-devkit/schematics';
 import {
-  ASPNETCORE,
   SERVICE_SEGMENT,
   VERSIONS,
   cliName,
@@ -36,12 +35,6 @@ export function service(): Rule {
       if (tree.exists(`${dir}/src/${project}.csproj`)) {
         throw new SchematicsException(`${dir}/src/${project}.csproj already exists.`);
       }
-      const openApiVersion = ASPNETCORE[config.framework];
-      if (!openApiVersion) {
-        throw new SchematicsException(
-          `No Microsoft.AspNetCore.OpenApi version known for ${config.framework} (known: ${Object.keys(ASPNETCORE).join(', ')}).`,
-        );
-      }
       const library = tree.exists(
         `${projectDir(config, config.rootNamespace)}/src/${config.rootNamespace}.csproj`,
       )
@@ -63,7 +56,7 @@ export function service(): Rule {
         dataPattern: layerPattern(config.rootNamespace, ['Data'], SERVICE_SEGMENT),
         dependencies: libraryPackage ? [libraryPackage] : [],
       });
-      ensurePackageVersion(tree, 'Microsoft.AspNetCore.OpenApi', openApiVersion);
+      ensurePackageVersion(tree, 'Microsoft.AspNetCore.OpenApi', VERSIONS.aspNetCore);
       ensurePackageVersion(tree, 'NsDepCop', VERSIONS.nsDepCop);
       ensureWorkspacePackages(tree, `${config.projects}/*`);
 

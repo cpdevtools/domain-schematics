@@ -1,6 +1,9 @@
+import { escapeRegex } from './regex';
+
 /**
  * The layers of a domain, and what each may use besides itself. A domain only has the layers it
- * needs. The service project (`<root>.Api`) is not a layer: it uses Feature, Model and Provide.
+ * needs. The service project (`<root>.Api`) is not a layer: it uses Feature, Model, Api and
+ * Provide, and no Data layer.
  */
 export const LAYERS = ['Model', 'Data', 'Feature', 'Api', 'Provide'] as const;
 
@@ -26,10 +29,6 @@ export function layerMayUse(from: Layer, to: Layer): boolean {
 /** The layers `from` may not use. */
 export function layersDisallowed(from: Layer): Layer[] {
   return LAYERS.filter((to) => !layerMayUse(from, to));
-}
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
 /**

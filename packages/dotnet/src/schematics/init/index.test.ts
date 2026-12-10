@@ -7,7 +7,6 @@ describe('init', () => {
     expect(readJsonFile(tree, 'package.json').dotnetDomains).toEqual({
       rootNamespace: 'Acme.Orders',
       projects: 'projects',
-      framework: 'net11.0',
     });
     expect(tree.readText('Directory.Build.props')).toContain(
       '<TargetFramework>net11.0</TargetFramework>',
@@ -16,6 +15,7 @@ describe('init', () => {
       '<NuGetAuditMode>all</NuGetAuditMode>',
     );
     expect(tree.readText('Directory.Build.props')).not.toContain('TreatWarningsAsErrors');
+    expect(tree.readText('.copilotignore')).toContain('**/bin/\n**/obj/\n');
     expect(tree.readText('Directory.Packages.props')).toContain(
       '<PackageVersion Include="NsDepCop" Version="3.3.0" />',
     );
@@ -59,16 +59,15 @@ describe('init', () => {
       'package.json',
       JSON.stringify({
         name: 'acme-orders',
-        dotnetDomains: { rootNamespace: 'Acme.Orders', projects: 'src', framework: 'net10.0' },
+        dotnetDomains: { rootNamespace: 'Acme.Orders', projects: 'src' },
       }),
     );
-    const tree = await runSchematic('init', { framework: 'net11.0' }, workspace);
+    const tree = await runSchematic('init', { projects: 'code' }, workspace);
     expect(readJsonFile(tree, 'package.json').dotnetDomains).toEqual({
       rootNamespace: 'Acme.Orders',
-      projects: 'src',
-      framework: 'net11.0',
+      projects: 'code',
     });
-    expect(tree.exists('src/config.nsdepcop')).toBe(true);
+    expect(tree.exists('code/config.nsdepcop')).toBe(true);
   });
 
   it('needs a root namespace when there are no projects, and a valid one', async () => {

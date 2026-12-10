@@ -1,5 +1,5 @@
 import type { Tree } from '@angular-devkit/schematics';
-import { parseDocument, isSeq } from 'yaml';
+import { isMap, isSeq, parseDocument } from 'yaml';
 
 /**
  * Makes sure `pnpm-workspace.yaml` lists `pattern` under `packages`, keeping its comments; creates
@@ -14,12 +14,16 @@ export function ensureWorkspacePackages(tree: Tree, pattern: string): boolean {
   const doc = parseDocument(tree.readText(path));
   const packages = doc.get('packages');
   if (isSeq(packages)) {
-    if (packages.items.some((item) => String((item as { value?: unknown }).value ?? item) === pattern)) {
+    if (
+      packages.items.some((item) => String((item as { value?: unknown }).value ?? item) === pattern)
+    ) {
       return false;
     }
     packages.add(doc.createNode(pattern));
   } else {
     doc.set('packages', doc.createNode([pattern]));
+    // First, as in pnpm's own examples: the keys after it are settings.
+    if (isMap(doc.contents)) doc.contents.items.unshift(doc.contents.items.pop()!);
   }
   tree.overwrite(path, doc.toString());
   return true;

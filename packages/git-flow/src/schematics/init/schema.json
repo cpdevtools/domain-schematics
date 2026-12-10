@@ -19,7 +19,7 @@
     },
     "registries": {
       "type": "string",
-      "description": "The registries .publish/registries.yml lists, comma-separated: github-npm, github-nuget, ghcr, npm, nuget. Default: github-npm."
+      "description": "The registries .publish/registries.yml lists, comma-separated: github-npm, github-nuget, ghcr, npm, nuget. Default: github-nuget in a .NET workspace (a dotnetDomains block in package.json), else github-npm."
     },
     "version": {
       "type": "string",

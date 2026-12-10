@@ -25,7 +25,6 @@ import { format, templates } from '../common';
 export interface InitOptions {
   rootNamespace?: string;
   projects?: string;
-  framework?: string;
 }
 
 /** What `init` adds to the root `.gitignore`, in the form `dotnet new gitignore` writes. */
@@ -62,7 +61,7 @@ export function init(options: InitOptions): Rule {
       ensureLines(tree, '.gitignore', GITIGNORE_LINES);
 
       context.logger.info(
-        `.NET domains: root namespace "${config.rootNamespace}", projects in ${config.projects}/, ${config.framework}. ` +
+        `.NET domains: root namespace "${config.rootNamespace}", projects in ${config.projects}/. ` +
           `Change the "${CONFIG_KEY}" block in package.json if that is wrong.`,
       );
       if (kept.length > 0) {
@@ -81,6 +80,7 @@ export default init;
 export function expectedFiles(config: DotnetDomainsConfig): string[] {
   return [
     '/.config/dotnet-tools.json',
+    '/.copilotignore',
     '/.editorconfig',
     '/Directory.Build.props',
     '/Directory.Packages.props',
@@ -106,11 +106,7 @@ function resolveConfig(tree: Tree, options: InitOptions): DotnetDomainsConfig {
       `"${rootNamespace}" is not a namespace: dotted PascalCase names, e.g. Acme.Orders.`,
     );
   }
-  return {
-    rootNamespace,
-    projects,
-    framework: options.framework ?? existing.framework ?? DEFAULT_CONFIG.framework,
-  };
+  return { rootNamespace, projects };
 }
 
 /** The namespace the existing project files under `projects/` share. */

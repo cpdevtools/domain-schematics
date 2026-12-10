@@ -1,4 +1,11 @@
-export { init, REGISTRIES, type InitOptions, type WorkflowStep } from './schematics/init';
+export {
+  addMissing,
+  ensureReleaseAgeExclude,
+  init,
+  REGISTRIES,
+  type InitOptions,
+  type WorkflowStep,
+} from './schematics/init';
 export {
   ACTIONS,
   GITIGNORE_LINES,

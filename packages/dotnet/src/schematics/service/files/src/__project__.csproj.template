@@ -10,7 +10,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
-    <!-- Boundary rules (config.nsdepcop): a dependency that breaks one fails the build. -->
+    <!-- Boundary rules (config.nsdepcop): a dependency that breaks one is reported as a warning (NSDEPCOP01). -->
     <PackageReference Include="NsDepCop" PrivateAssets="all" />
   </ItemGroup><% if (library) { %>
 

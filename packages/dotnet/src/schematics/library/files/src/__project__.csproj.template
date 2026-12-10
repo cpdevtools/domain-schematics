@@ -1,7 +1,8 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
     <RootNamespace><%= project %></RootNamespace><% if (packable) { %>
-    <PackageId><%= project %></PackageId><% if (description) { %>
+    <PackageId><%= project %></PackageId><% if (projectUrl) { %>
+    <PackageProjectUrl><%= projectUrl %></PackageProjectUrl><% } %><% if (description) { %>
     <Description><%= xmlDescription %></Description><% } %>
     <!-- `gitflow pack` publishes the .nupkg alone (no .snupkg): the symbols and sources go inside
          the assembly so the package's users can step into it. -->
@@ -26,7 +27,7 @@
   <ItemGroup>
     <!-- Writes <%= registrationMethod %>() from the [RegisterScoped] etc. attributes on the classes. Build-time only. -->
     <PackageReference Include="Injectio" PrivateAssets="all" />
-    <!-- Boundary rules (config.nsdepcop): a dependency that breaks one fails the build. -->
+    <!-- Boundary rules (config.nsdepcop): a dependency that breaks one is reported as a warning (NSDEPCOP01). -->
     <PackageReference Include="NsDepCop" PrivateAssets="all" />
   </ItemGroup>
 </Project>
