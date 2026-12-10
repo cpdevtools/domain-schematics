@@ -1,9 +1,6 @@
 import { SchematicsException, type Tree } from '@angular-devkit/schematics';
 import { cliName } from './cli-name';
-
-function escapeRegex(value: string): string {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-}
+import { escapeRegex } from './regex';
 
 /**
  * Adds `<PackageVersion Include="<name>" Version="<version>" />` to `Directory.Packages.props`

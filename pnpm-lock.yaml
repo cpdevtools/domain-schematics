@@ -93,22 +93,19 @@ importers:
 
   packages/dotnet:
     dependencies:
-      '@angular-devkit/core':
-        specifier: ^22.1.0
-        version: 22.2.5(chokidar@3.6.0)
       '@angular-devkit/schematics':
         specifier: ^22.1.0
         version: 22.2.5(chokidar@3.6.0)
       '@cpdevtools/schematics-kit':
         specifier: workspace:*
         version: link:../kit
-      '@cpdevtools/ts-dev-utilities':
-        specifier: ^1.2.2
-        version: 1.2.2
       yaml:
         specifier: ^2.9.1
         version: 2.9.1
     devDependencies:
+      '@cpdevtools/ts-dev-utilities':
+        specifier: ^1.2.2
+        version: 1.2.2
       '@eslint/js':
         specifier: ^9.18.0
         version: 9.39.5
