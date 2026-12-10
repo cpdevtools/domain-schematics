@@ -440,6 +440,32 @@ describe('move', () => {
     expect(orders).toContain("import { CART_TOKEN } from '@acme/cart/data';");
   });
 
+  it('imports a name no barrel exports through the package alias, never a relative path into another package', async () => {
+    const tree = await oldLibrary();
+    // The library's barrel exports the store, not the view; a file left behind and the legacy
+    // package deep-import the view.
+    tree.create('libs/cart-data/src/lib/cart.view.ts', 'export class CartView {}\n');
+    tree.create(
+      'libs/cart-data/src/left/uses-view.ts',
+      "import { CartView } from '../lib/cart.view';\n\nexport const view = CartView;\n",
+    );
+    tree.create(
+      'legacy/orders/src/view.ts',
+      "import { CartView } from '../../../libs/cart-data/src/lib/cart.view';\n\nexport const view = CartView;\n",
+    );
+    const plan = planFromOptions(tree, {
+      from: 'libs/cart-data/src/lib',
+      to: 'packages/cart/data',
+    });
+    performMove(tree, { files: plan.files, symbols: [] });
+    expect(tree.readText('libs/cart-data/src/left/uses-view.ts')).toContain(
+      "import { CartView } from '@acme/cart/data/cart.view';",
+    );
+    expect(tree.readText('legacy/orders/src/view.ts')).toContain(
+      "import { CartView } from '@acme/cart/data/cart.view';",
+    );
+  });
+
   it('refuses a target that exists and is more than an empty barrel', async () => {
     const tree = await oldLibrary();
     tree.overwrite('packages/cart/data/index.ts', 'export const x = 1;\n');

@@ -450,6 +450,29 @@ export function normalizeImports(
     loaders ??= loadersOf(file);
     return module === file || loaders.has(module);
   };
+  // A specifier naming one file: relative, except into another package (or from outside any), where
+  // a relative path crosses the package's boundary; there the package's alias and the file's path in
+  // it, when that resolves to the file.
+  const fromPackage = moduleOf(tsws, fromPath).package;
+  const fileSpecifier = (path: string): string => {
+    const pkg = moduleOf(tsws, path).package;
+    if (pkg && pkg.dir !== fromPackage?.dir) {
+      let inside = path.slice(pkg.dir.length + 1).replace(SOURCE_EXT, '');
+      if (inside === 'index') inside = '';
+      if (inside.endsWith('/index')) inside = inside.slice(0, -'/index'.length);
+      const alias = inside ? `${pkg.name}/${inside}` : pkg.name;
+      if (resolveImport(tsws, fromPath, alias) === path) return alias;
+    }
+    return relativeFile(fromPath, path);
+  };
+  // An import's own specifier, kept: a relative one that crosses into another package names the
+  // same file through the package's alias instead.
+  const kept = (specifier: string): string => {
+    if (!specifier.startsWith('.')) return specifier;
+    const path = resolveImport(tsws, fromPath, specifier);
+    if (!path || moduleOf(tsws, path).package?.dir === fromPackage?.dir) return specifier;
+    return fileSpecifier(path);
+  };
   // The specifier for a name declared in `declFile`: the one Sheriff expects if it exports the name
   // and loads no cycle, else a sub-module's barrel in another package, else `fallback`.
   const specifierFor = (
@@ -493,13 +516,13 @@ export function normalizeImports(
       const ok =
         moduleSpecifier === current ||
         (provides(moduleSpecifier, 'default', declFile) && !loopsBack(moduleSpecifier, declFile));
-      group(ok ? moduleSpecifier : current).defaultImport = defaultImport;
+      group(ok ? moduleSpecifier : kept(current)).defaultImport = defaultImport;
     }
     if (namespaceImport) {
       const ok =
         moduleSpecifier === current ||
         (covers(moduleSpecifier, target) && !loopsBack(moduleSpecifier, target));
-      group(ok ? moduleSpecifier : current).namespaceImport = namespaceImport;
+      group(ok ? moduleSpecifier : kept(current)).namespaceImport = namespaceImport;
     }
     for (const spec of decl.getNamedImports()) {
       const name = spec.getName();
@@ -507,13 +530,14 @@ export function normalizeImports(
       const declFile = resolved?.file ?? options.movedSymbols?.get(name);
       const type = spec.isTypeOnly() || (resolved?.typeOnly ?? false);
       // Nowhere better: the import keeps its path, or names the declaring file if the path lost the
-      // name (a moved symbol its old barrel no longer exports) or loads a cycle.
+      // name (a moved symbol its old barrel no longer exports) or loads a cycle; never a relative
+      // path into another package.
       const keep =
         !declFile ||
         (provides(current, name, declFile) &&
           (type || decl.isTypeOnly() || !loopsBack(current, declFile)))
-          ? current
-          : relativeFile(fromPath, cleanPath(declFile.getFilePath()));
+          ? kept(current)
+          : fileSpecifier(cleanPath(declFile.getFilePath()));
       const specifier = specifierFor(name, declFile, target, type || decl.isTypeOnly(), keep);
       group(specifier).named.push({ name, alias: spec.getAliasNode()?.getText(), type });
     }
