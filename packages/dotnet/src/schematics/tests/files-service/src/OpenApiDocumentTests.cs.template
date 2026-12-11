@@ -11,7 +11,7 @@ public class OpenApiDocumentTests
     {
         await using var host = new ApiTestHost();
 
-        var response = await host.CreateClient().GetAsync("/openapi/v1.json", TestContext.Current.CancellationToken);
+        var response = await host.Get("/openapi/v1.json");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
