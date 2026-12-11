@@ -34,7 +34,14 @@ describe('tests', () => {
     expect(tree.readText(`${DIR}/src/Support/ApiTestHost.cs`)).toContain(
       'public sealed class ApiTestHost : WebApplicationFactory<Program>',
     );
-    expect(tree.readText(`${DIR}/src/OpenApiDocumentTests.cs`)).toContain('"/openapi/v1.json"');
+    expect(tree.readText(`${DIR}/src/Support/ApiTestHost.cs`)).toContain(
+      'public Task<HttpResponseMessage> Get(string path) =>',
+    );
+    // One short line whatever the path, so CSharpier leaves it alone when a schematic on top of
+    // this one swaps in a longer path.
+    expect(tree.readText(`${DIR}/src/OpenApiDocumentTests.cs`)).toContain(
+      '        var response = await host.Get("/openapi/v1.json");\n',
+    );
 
     expect(readJsonFile(tree, `${DIR}/package.json`)).toMatchObject({
       name: 'orders-tests',
