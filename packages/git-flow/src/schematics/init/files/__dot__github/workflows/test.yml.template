@@ -26,6 +26,5 @@ jobs:
         uses: cpdevtools/git-flow/actions/test@main
         with:
           mode: test-optional
-          fail-fast: ${{ github.event.inputs.fail-fast || 'false' }}
-          concurrency: ${{ github.event.inputs.concurrency || '' }}
+          fail-fast: 'false'
           token: ${{ secrets.GITHUB_TOKEN }}

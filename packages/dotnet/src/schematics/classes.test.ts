@@ -64,7 +64,7 @@ describe('service-class', () => {
       await withCatalog(),
     );
     expect(tree.readText(`${SRC}/Catalog/Feature/ProductService.cs`)).toBe(
-      'using Injectio.Attributes;\n\nnamespace Acme.Orders.Catalog.Feature;\n\n[RegisterScoped]\npublic class ProductService { }\n',
+      'namespace Acme.Orders.Catalog.Feature;\n\n[RegisterScoped]\npublic class ProductService { }\n',
     );
     tree = await runSchematic(
       'service-class',

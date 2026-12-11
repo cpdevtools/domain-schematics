@@ -52,6 +52,12 @@ describe('init', () => {
       'Checkout',
       'Run Tests',
     ]);
+    // Test runs on push alone: there is no workflow_dispatch input to read a setting from.
+    expect(test.jobs.test.steps.at(-1).with).toEqual({
+      mode: 'test-optional',
+      'fail-fast': 'false',
+      token: '${{ secrets.GITHUB_TOKEN }}',
+    });
 
     expect(tree.readText('.npmrc')).toContain('@cpdevtools:registry=https://npm.pkg.github.com\n');
     expect(tree.readText('.npmrc')).toContain('@acme:registry=https://npm.pkg.github.com\n');
