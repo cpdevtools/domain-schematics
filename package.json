@@ -14,6 +14,7 @@
     "postinstall": "devutil dev-link auto",
     "prepare": "husky || true",
     "reset": "wireit",
+    "sync.skills": "pnpm --filter @cpdevtools/domain-schematics-skills run sync",
     "test": "devutil run test",
     "typecheck": "devutil run typecheck"
   },

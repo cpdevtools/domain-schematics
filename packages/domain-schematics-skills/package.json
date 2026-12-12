@@ -1,0 +1,35 @@
+{
+  "name": "@cpdevtools/domain-schematics-skills",
+  "version": "0.0.0-MAIN",
+  "private": true,
+  "description": "Claude Code skills for the cpdevtools schematics: an index over the packages' READMEs, shipped as a plugin",
+  "scripts": {
+    "build": "node tools/sync-docs.ts",
+    "format": "prettier --write \"skills/**/SKILL.md\" \"tools/**/*.ts\" \"*.{json,md}\" \".claude-plugin/*.json\"",
+    "github.actions.test": "pnpm test",
+    "sync": "node tools/sync-docs.ts",
+    "test": "node tools/sync-docs.ts --check",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "prettier": "^3.8.1",
+    "typescript": "^6.0.2"
+  },
+  "keywords": [
+    "claude-code",
+    "schematics",
+    "skills"
+  ],
+  "author": "CPDevTools",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/cpdevtools/domain-schematics.git",
+    "directory": "packages/domain-schematics-skills"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "type": "module"
+}

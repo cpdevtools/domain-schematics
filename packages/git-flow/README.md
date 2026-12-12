@@ -53,6 +53,8 @@ A collection that extends this one runs `init` with `externalSchematic`, then ad
 - **Scripts.** `init` only adds the scripts that are missing. Write your own versions (a
   `--workspace-concurrency=1` build, a `prepare` that also restores tools) before running it.
 - **Registries and scopes.** Pass `registries` and `scope`.
+- **Release-age exclusions.** `ensureReleaseAgeExclude(tree, names)` adds the collection's own
+  prerelease packages to `pnpm-workspace.yaml`'s `minimumReleaseAgeExclude`, beside the toolchain's.
 
 ## `github`
 
