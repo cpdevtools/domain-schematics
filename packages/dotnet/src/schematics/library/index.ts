@@ -32,7 +32,9 @@ export interface LibraryOptions {
  * It references Injectio, which writes its `Add<Project>()` from the attributes on the classes,
  * and NsDepCop, which checks the layer rules; its config.nsdepcop inherits the workspace's.
  * A packable one also gets its release: the dotnet-lib artifact in `release-artifacts.yml`, the
- * `gitflow pack` script, and its symbols and sources embedded in the assembly.
+ * `gitflow pack` script, and its symbols and sources embedded in the assembly. A named one
+ * (`Integrations`) builds on the root library when there is one: it references its project and
+ * has its package as a workspace dependency, so pnpm builds the root library first.
  */
 export function library(options: LibraryOptions): Rule {
   return chain([
@@ -53,6 +55,19 @@ export function library(options: LibraryOptions): Rule {
         'package.json',
       );
       const packable = options.packable ?? true;
+      const rootLibrary =
+        project !== config.rootNamespace &&
+        tree.exists(
+          `${projectDir(config, config.rootNamespace)}/src/${config.rootNamespace}.csproj`,
+        )
+          ? config.rootNamespace
+          : undefined;
+      const rootLibraryPackage = rootLibrary
+        ? readJsonIfExists<{ name?: string }>(
+            tree,
+            `${projectDir(config, rootLibrary)}/package.json`,
+          )?.name
+        : undefined;
       const description = options.description?.trim() || undefined;
 
       generateFiles(tree, templates(__dirname), dir, {
@@ -65,6 +80,8 @@ export function library(options: LibraryOptions): Rule {
         packageName: projectPackageName(rootPackage?.name, project),
         testsProject: `${config.rootNamespace}.${TESTS_SEGMENT}`,
         registrationMethod: registrationMethod(project),
+        rootLibrary,
+        dependencies: rootLibraryPackage ? [rootLibraryPackage] : [],
       });
       if (packable) {
         generateFiles(tree, templates(__dirname, 'files-packable'), dir, {
@@ -77,7 +94,7 @@ export function library(options: LibraryOptions): Rule {
       ensureWorkspacePackages(tree, `${config.projects}/*`);
 
       context.logger.info(
-        `${project} is in ${dir}. Its services register with ${registrationMethod(project)}(), which Injectio writes.`,
+        `${project} is in ${dir}${rootLibrary ? ` and uses ${rootLibrary}` : ''}. Its services register with ${registrationMethod(project)}(), which Injectio writes.`,
       );
     },
     format(),
