@@ -70,6 +70,10 @@ describe('init', () => {
     expect(tree.readText('.husky/pre-commit')).toContain(
       'pnpm run -r --if-present git.pre-commit\ngit add -u',
     );
+    // Project scripts run git from their own folder; in a linked worktree that needs the root named.
+    const hook = tree.readText('.husky/pre-commit');
+    expect(hook).toContain('GIT_WORK_TREE="$(git rev-parse --show-toplevel)"\nexport GIT_WORK_TREE');
+    expect(hook.indexOf('export GIT_WORK_TREE')).toBeLessThan(hook.indexOf('pnpm run -r'));
     expect(tree.exists('.prettierrc')).toBe(true);
     expect(tree.readText('.prettierignore')).toContain('pnpm-lock.yaml\n');
     expect(tree.exists('.syncpackrc.yml')).toBe(true);
