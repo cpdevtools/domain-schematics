@@ -5,6 +5,11 @@
       "version": "0.1.0",
       "description": "Workspaces set up before ng add: the domainPackages config, the root angular.json with the collection, the generate.* scripts.",
       "factory": "./ensure-config/index#ensureConfig"
+    },
+    "domain-rules-from-dependencies": {
+      "version": "0.1.2-alpha.31",
+      "description": "Which domain uses which comes from the domains' package.json dependencies: the uses table leaves sheriff.config.ts, after each of its pairs has its dependency.",
+      "factory": "./domain-rules-from-dependencies/index#domainRulesFromDependencies"
     }
   }
 }

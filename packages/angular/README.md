@@ -23,14 +23,14 @@ that already has a root `angular.json`, `ng add @cpdevtools/angular-schematics` 
 
 What `init` writes:
 
-| Where                           | What                                                                                                 |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `package.json` `domainPackages` | `scope` (what every package name starts with, `@scope/` or `@scope/product-`), `prefix`, the folders |
-| `package.json` scripts          | `generate.<schematic>` for every generator, `check.boundaries` (`sheriff verify <entry points>`)     |
-| `angular.json`                  | The root workspace file with the collection registered                                               |
-| `sheriff.config.ts`             | The modules and rules of the structure, from `domains`, `featureModules`, `shared` and `uses`        |
-| `tools/eslint-sheriff.mjs`      | Sheriff's rules as an ESLint fragment every package config spreads in                                |
-| `.vscode/settings.json`         | Auto-imports use entry points; the workspace TypeScript is the one loaded                            |
+| Where                           | What                                                                                                                                                       |
+| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json` `domainPackages` | `scope` (what every package name starts with, `@scope/` or `@scope/product-`), `prefix`, the folders                                                       |
+| `package.json` scripts          | `generate.<schematic>` for every generator, `check.boundaries` (`sheriff verify <entry points>`)                                                           |
+| `angular.json`                  | The root workspace file with the collection registered                                                                                                     |
+| `sheriff.config.ts`             | The modules and rules of the structure, from `domains`, `featureModules` and `shared`; which domain uses which is the domains' `package.json` dependencies |
+| `tools/eslint-sheriff.mjs`      | Sheriff's rules as an ESLint fragment every package config spreads in                                                                                      |
+| `.vscode/settings.json`         | Auto-imports use entry points; the workspace TypeScript is the one loaded                                                                                  |
 
 The `ng` that runs at the root must be Angular CLI **22.2 or later**: 22.1 sorts positional options
 by index and treats index 0 as unset, so `ng g feature-component <name> <domain>` hands the first
@@ -54,7 +54,7 @@ holding every project: there the app's project is the one whose `root` is the ap
 ## The schematics
 
 Every schematic adds what it creates to the layer's `index.ts`, refuses a placement the rules
-forbid (a cycle in `uses`, a shared domain using a business one, a name that is not a layer), works
+forbid (a dependency cycle between domains, a shared domain using a business one, a name that is not a layer), works
 with `--dry-run`, and formats only the files it touched with the workspace's prettier.
 
 | Schematic                                                | Creates or changes                                                                                                                                                                                                                                                                                                                                                                                                                  |
@@ -70,7 +70,7 @@ with `--dry-run`, and formats only the files it touched with the workspace's pre
 | `store-feature <name> <domain>`                          | `with-<name>.ts` in `data/<noun>/`                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `slot <name> <domain>`                                   | A multi-provider token and `provide<Domain><Name>()` in `ui/<noun>/<name>.slot.ts`, taking a component; `--lazy` takes a loader (`() => import(...)`)                                                                                                                                                                                                                                                                               |
 | `worker <name> <domain>`                                 | `<name>.worker.ts` and `start<Name>Worker()` in `data/<noun>/`, `tsconfig.worker.json`, the worker glob excluded from the package tsconfig, the typecheck step, Sheriff's entry point and `check.boundaries`                                                                                                                                                                                                                        |
-| `uses <domain> <uses>`                                   | Adds a domain to another's `uses` line after checking it makes no cycle; the dependency, and the spec `paths` of every domain whose closure grew                                                                                                                                                                                                                                                                                    |
+| `uses <domain> <uses>`                                   | Makes a domain depend on another (its `package.json` dependency) after checking the rules allow it: no cycle, no shared domain using a business one; the spec `paths` of every domain whose closure grew                                                                                                                                                                                                                            |
 | `move <from> <to> [--symbol <name>] [--manifest <json>]` | Moves files, a folder, or an exported symbol, and rewrites every import (below)                                                                                                                                                                                                                                                                                                                                                     |
 | `extract-domain <name> <folder> [--layer]`               | `domain` plus `move`: an app folder lands in one layer, exported from its barrel                                                                                                                                                                                                                                                                                                                                                    |
 | `publishable <name>`                                     | Makes a domain or library publishable through git-flow (below)                                                                                                                                                                                                                                                                                                                                                                      |
@@ -162,29 +162,34 @@ distinct `InjectionToken`s), its `tsconfig.spec.json` maps the package's own nam
 
 A workspace converted by hand (heroes-replay-stats) keeps its files; `init` reads what is there:
 the scope and prefix from the packages and apps, and a `sheriff.config.ts` with `domains`,
-`featureModules`, `shared` and `uses` constants is edited in place, comments and all. What `init`
+`featureModules` and `shared` constants is edited in place, comments and all. What `init`
 adds is the root `angular.json`, the `domainPackages` block, the `generate.*` scripts and the editor
 settings; it leaves an existing `sheriff.config.ts` and `tools/eslint-sheriff.mjs` as they are.
 `ng update @cpdevtools/angular-schematics` runs the same as a migration.
+
+A `sheriff.config.ts` from before 0.1.2-alpha.31 has a `uses` table as well. The
+`domain-rules-from-dependencies` migration, which `ng update` runs, gives each pair in it the
+`package.json` dependency it lacks, lists what it added, then removes the table and passes
+`domainRules` the packages folder instead.
 
 ## The kit
 
 `@cpdevtools/angular-schematics/kit` is what the schematics are written with, in the shape of Nx's devkit
 over `@angular-devkit/schematics`, for a workspace's own schematics:
 
-| Function                                                                                                                  | What it does                                                                                                                |
-| ------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| `names(name, prefix?)`                                                                                                    | Kebab, Pascal, camel and constant forms, and the selector                                                                   |
-| `workspace(tree)`                                                                                                         | The `domainPackages` config: scope, prefix, folders                                                                         |
-| `workspacePackages(tree, ws)`, `domainClosure(packages, pkg)`                                                             | The member packages (from `pnpm-workspace.yaml`), and a package's dependencies and theirs                                   |
-| `generateFiles(tree, templatesDir, target, vars)`                                                                         | Copies a template folder with substitutions (`__name__` in paths, `<%= %>` in content)                                      |
-| `readJson`, `updateJson(tree, path, fn)`, `writeJson`                                                                     | JSON and JSONC; `updateJson` keeps comments, key order and formatting                                                       |
-| `addExport(tree, indexFile, specifier)`                                                                                   | Adds a sorted `export * from` line                                                                                          |
-| `addPackageEntryPoint`, `addRootTsconfigPaths`, `syncSpecClosure`, `wireApps`                                             | The `exports` entry, the root `paths`, the spec `paths` and dev dependencies of the closure, the apps' wiring               |
-| `editSheriffConfig(tree, ws, (c) => …)`                                                                                   | `setDomain`, `addDomainEntryPoint`, `addFeatureModule`, `addShared`, `addUses`, `setEntryPoint`, through the TypeScript AST |
-| `formatFiles(tree)`                                                                                                       | The workspace's prettier over the files the run changed                                                                     |
-| `layerMayImport`, `domainMayUse`, `usesCycle`, `assertUsesAllowed`                                                        | The layer and domain rules                                                                                                  |
-| `loadTsWorkspace`, `moduleOf`, `importSpecifier`, `normalizeImports`, `checkBoundaries`, `barrelExports`, `resolveImport` | The ts-morph side `move` is built on                                                                                        |
+| Function                                                                                                                  | What it does                                                                                                     |
+| ------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `names(name, prefix?)`                                                                                                    | Kebab, Pascal, camel and constant forms, and the selector                                                        |
+| `workspace(tree)`                                                                                                         | The `domainPackages` config: scope, prefix, folders                                                              |
+| `workspacePackages(tree, ws)`, `domainClosure(packages, pkg)`                                                             | The member packages (from `pnpm-workspace.yaml`), and a package's dependencies and theirs                        |
+| `generateFiles(tree, templatesDir, target, vars)`                                                                         | Copies a template folder with substitutions (`__name__` in paths, `<%= %>` in content)                           |
+| `readJson`, `updateJson(tree, path, fn)`, `writeJson`                                                                     | JSON and JSONC; `updateJson` keeps comments, key order and formatting                                            |
+| `addExport(tree, indexFile, specifier)`                                                                                   | Adds a sorted `export * from` line                                                                               |
+| `addPackageEntryPoint`, `addRootTsconfigPaths`, `syncSpecClosure`, `wireApps`                                             | The `exports` entry, the root `paths`, the spec `paths` and dev dependencies of the closure, the apps' wiring    |
+| `editSheriffConfig(tree, ws, (c) => …)`                                                                                   | `setDomain`, `addDomainEntryPoint`, `addFeatureModule`, `addShared`, `setEntryPoint`, through the TypeScript AST |
+| `formatFiles(tree)`                                                                                                       | The workspace's prettier over the files the run changed                                                          |
+| `layerMayImport`, `readDomainRules`, `domainUses`, `domainMayUse`, `usesCycle`, `assertUsesAllowed`                       | The layer and domain rules, with which domain uses which read from the `package.json` dependencies               |
+| `loadTsWorkspace`, `moduleOf`, `importSpecifier`, `normalizeImports`, `checkBoundaries`, `barrelExports`, `resolveImport` | The ts-morph side `move` is built on                                                                             |
 
 The generic helpers in it (`names`, `generateFiles`, the JSON functions, `formatFiles`, `confirm`)
 come from [`@cpdevtools/schematics-kit`](../kit) and are re-exported here; the rest is Angular's.
@@ -211,7 +216,6 @@ const domains: Record<string, readonly string[]> = {
 };
 const featureModules: Record<string, readonly string[]> = { cart: ['cart-page'] };
 const shared: string[] = ['common'];
-const uses: Record<string, readonly string[]> = { cart: ['products'] };
 
 export const config: SheriffConfig = {
   entryPoints: { web: 'apps/web/src/main.ts' },
@@ -222,12 +226,19 @@ export const config: SheriffConfig = {
   },
   depRules: {
     root: rootRule,
-    ...domainRules(domains, shared, uses),
+    ...domainRules(domains, shared, 'packages'),
     ...layerRules(),
     noTag: ['noTag', 'root'],
   },
 };
 ```
+
+`domainRules(domains, shared, packagesDir)` lets a domain import itself, simple libraries and the
+domains its `package.json` lists in `dependencies` or `peerDependencies`: the dependency is the one
+place that says a domain uses another. A shared domain may depend on shared domains only, whatever
+its `package.json` says. The rule reads the `package.json` files under `packagesDir` once per
+workspace, finding the workspace from the paths Sheriff hands it, so it works wherever ESLint runs;
+domains that depend on each other in a cycle fail the check, with the cycle named.
 
 `domainModules` also tags the folders below a layer that have an `index.ts` of their own (Sheriff
 makes a module of each) with the layer's tags, ten folders deep, or as deep as its third argument

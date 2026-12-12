@@ -26,7 +26,7 @@
       "default": "provide,feature,ui,data,model",
       "description": "The layers the domain starts with."
     },
-    "deps": { "type": "string", "default": "", "description": "The business domains it uses." },
+    "deps": { "type": "string", "default": "", "description": "The domains it uses (its package.json dependencies)." },
     "shared": { "type": "boolean", "default": false, "description": "A shared domain." }
   },
   "required": ["name", "from"]
