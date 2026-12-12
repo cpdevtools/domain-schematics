@@ -29,5 +29,9 @@
     <PackageReference Include="Injectio" PrivateAssets="all" />
     <!-- Boundary rules (config.nsdepcop): a dependency that breaks one is reported as a warning (NSDEPCOP01). -->
     <PackageReference Include="NsDepCop" PrivateAssets="all" />
-  </ItemGroup>
+  </ItemGroup><% if (rootLibrary) { %>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\<%= rootLibrary %>\src\<%= rootLibrary %>.csproj" />
+  </ItemGroup><% } %>
 </Project>

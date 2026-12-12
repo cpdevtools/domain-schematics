@@ -158,6 +158,41 @@ describe('library', () => {
     expect(props.match(/Include="Injectio"/g)).toHaveLength(1);
   });
 
+  it('Library_NamedWithRootLibrary_ReferencesRootLibrary', async () => {
+    const withRoot = await runSchematic('library', {}, await initialized());
+    const tree = await runSchematic('library', { name: 'Integrations', packable: false }, withRoot);
+
+    expect(
+      tree.readText('projects/Acme.Orders.Integrations/src/Acme.Orders.Integrations.csproj'),
+    ).toContain(
+      '  <ItemGroup>\n    <ProjectReference Include="..\\..\\Acme.Orders\\src\\Acme.Orders.csproj" />\n  </ItemGroup>\n</Project>',
+    );
+    expect(
+      readJsonFile(tree, 'projects/Acme.Orders.Integrations/package.json').dependencies,
+    ).toEqual({
+      [readJsonFile(tree, 'projects/Acme.Orders/package.json').name]: 'workspace:*',
+    });
+    expect(tree.readText('projects/Acme.Orders/src/Acme.Orders.csproj')).not.toContain(
+      'ProjectReference',
+    );
+    expect(readJsonFile(tree, 'projects/Acme.Orders/package.json').dependencies).toBeUndefined();
+  });
+
+  it('Library_NamedWithoutRootLibrary_ReferencesNothing', async () => {
+    const tree = await runSchematic(
+      'library',
+      { name: 'Integrations', packable: false },
+      await initialized(),
+    );
+
+    expect(
+      tree.readText('projects/Acme.Orders.Integrations/src/Acme.Orders.Integrations.csproj'),
+    ).not.toContain('ProjectReference');
+    expect(
+      readJsonFile(tree, 'projects/Acme.Orders.Integrations/package.json').dependencies,
+    ).toBeUndefined();
+  });
+
   it('refuses an existing project, a bad name and a workspace without init', async () => {
     const tree = await runSchematic('library', {}, await initialized());
     await expect(runSchematic('library', {}, tree)).rejects.toThrow('already exists');
