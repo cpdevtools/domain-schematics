@@ -10,5 +10,8 @@
     "git.pre-commit": "pnpm run format && git add .",
     "github.actions.build": "dotnet build src/ -c Release"<% if (packable) { %>,
     "github.actions.pack": "gitflow pack"<% } %>
-  }
+  }<% if (dependencies.length > 0) { %>,
+  "dependencies": {
+    <%= dependencies.map((d) => `"${d}": "workspace:*"`).join(',\n    ') %>
+  }<% } %>
 }
