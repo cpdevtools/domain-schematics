@@ -18,7 +18,7 @@ import {
   moduleOf,
   normalizeImports,
   readJson,
-  readSheriffConfig,
+  readDomainRules,
   relativeFile,
   resolveImport,
   resolveNamedImport,
@@ -133,7 +133,7 @@ export function performMove(tree: Tree, plan: MovePlan): MoveReport {
   const ws = workspace(tree);
   const packages = workspacePackages(tree, ws);
   const tsws = loadTsWorkspace({ tree, ws, packages });
-  const rules = readSheriffConfig(tree, ws);
+  const rules = readDomainRules(tree, ws);
   const affected = new Set<SourceFile>();
   const movedSymbols = new Map<string, SourceFile>();
   const moved: string[] = [];

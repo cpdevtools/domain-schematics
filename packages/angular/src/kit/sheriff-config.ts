@@ -9,6 +9,8 @@ import {
   SyntaxKind,
   type VariableDeclaration,
 } from 'ts-morph';
+import { domainUses, workspacePackages } from './packages';
+import type { DomainRules } from './rules';
 import type { DomainPackagesConfig } from './workspace';
 
 /** What `sheriff.config.ts` declares, as the schematics read and change it. */
@@ -19,20 +21,25 @@ export interface SheriffModel {
   readonly featureModules: Readonly<Record<string, readonly string[]>>;
   /** The shared domains (`shared`). */
   readonly shared: readonly string[];
-  /** The domains each domain may use (`uses`). */
-  readonly uses: Readonly<Record<string, readonly string[]>>;
   /** `config.entryPoints`. */
   readonly entryPoints: Readonly<Record<string, string>>;
 }
 
 type RecordConst = 'domains' | 'featureModules' | 'uses';
+
+/** The template's comment on `shared`, before and since the `uses` table went. */
+const LEGACY_SHARED_DOC =
+  '/** Shared domains: any domain may use them; a shared domain uses another only through `uses`. */';
+const SHARED_DOC =
+  '/** Shared domains: any domain may depend on them; a shared domain depends on shared domains only. */';
 type ListConst = 'shared';
 
 /**
  * Edits `sheriff.config.ts` through its AST, touching only the initializer of what changes, so
  * comments and the rest of the file stay as they are. The file keeps its constants `domains`,
- * `featureModules`, `shared` and `uses`, and `entryPoints` in the config object; a constant that
- * is missing is added before the config when something is written to it.
+ * `featureModules` and `shared`, and `entryPoints` in the config object; a constant that is
+ * missing is added before the config when something is written to it. Which domain uses which is
+ * not in the file: the domains' `package.json` dependencies say it.
  */
 export class SheriffConfigEditor {
   private readonly project = new Project({
@@ -55,7 +62,6 @@ export class SheriffConfigEditor {
       domains: this.readRecord('domains'),
       featureModules: this.readRecord('featureModules'),
       shared: this.readList('shared'),
-      uses: this.readRecord('uses'),
       entryPoints: this.readEntryPoints(),
     };
   }
@@ -84,7 +90,6 @@ export class SheriffConfigEditor {
   removeDomain(domain: string): void {
     this.removeRecordEntry('domains', domain);
     this.removeRecordEntry('featureModules', domain);
-    this.removeRecordEntry('uses', domain);
     this.removeListItem('shared', domain);
   }
 
@@ -108,10 +113,44 @@ export class SheriffConfigEditor {
     this.changed = true;
   }
 
-  addUses(domain: string, uses: string): void {
-    const current = this.model.uses[domain] ?? [];
-    if (current.includes(uses)) return;
-    this.setRecordEntry('uses', domain, [...current, uses].sort());
+  /** The `uses` table of a config from before 0.1.2-alpha.31, if it still has one. */
+  legacyUses(): Record<string, string[]> {
+    return this.readRecord('uses');
+  }
+
+  /**
+   * Takes a config from before 0.1.2-alpha.31 off its `uses` table: the constant goes, every
+   * `domainRules` call is given the packages folder in its place, and the template's comment on
+   * `shared` no longer points at it.
+   */
+  dropUsesTable(packagesDir: string): void {
+    const decl = this.file.getVariableDeclaration('uses');
+    if (decl) {
+      // From the end of the statement before it, so its comment goes too and the blank line
+      // between the neighbours stays.
+      const statement = decl.getVariableStatementOrThrow();
+      this.file.replaceText([statement.getFullStart(), statement.getEnd()], '');
+      this.changed = true;
+    }
+    const dir = quote(packagesDir);
+    for (const call of this.file.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+      if (call.getExpression().getText() !== 'domainRules') continue;
+      const args = call.getArguments();
+      if (args.length >= 3) {
+        if (args[2].getText() === dir) continue;
+        args[2].replaceWithText(dir);
+      } else if (args.length === 2) {
+        call.addArgument(dir);
+      } else {
+        continue;
+      }
+      this.changed = true;
+    }
+    const text = this.file.getFullText();
+    if (text.includes(LEGACY_SHARED_DOC)) {
+      this.file.replaceWithText(text.replace(LEGACY_SHARED_DOC, SHARED_DOC));
+      this.changed = true;
+    }
   }
 
   setEntryPoint(name: string, path: string): void {
@@ -299,6 +338,17 @@ export function openSheriffConfig(tree: Tree, ws: DomainPackagesConfig): Sheriff
 /** Reads the model without editing. */
 export function readSheriffConfig(tree: Tree, ws: DomainPackagesConfig): SheriffModel {
   return openSheriffConfig(tree, ws).model;
+}
+
+/**
+ * The domain rule's inputs as they stand: the shared domains from `sheriff.config.ts`, and which
+ * domain uses which from the domains' `package.json` dependencies.
+ */
+export function readDomainRules(tree: Tree, ws: DomainPackagesConfig): DomainRules {
+  return {
+    shared: readSheriffConfig(tree, ws).shared,
+    uses: domainUses(workspacePackages(tree, ws)),
+  };
 }
 
 /** Applies `edit` to the workspace's Sheriff config and writes it back if anything changed. */

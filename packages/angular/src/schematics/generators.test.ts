@@ -197,7 +197,7 @@ describe('feature-component', () => {
     expect(tree.readText('apps/web/src/app/app.config.ts')).not.toContain('provideCartFeature');
   });
 
-  it('a slot fill from a shared domain depends on it, without a uses line', async () => {
+  it('a slot fill from a shared domain depends on it', async () => {
     let tree = await cartWorkspace();
     tree = await run(slot({ name: 'nav-item', domain: 'shell' }), tree);
     tree = await run(
@@ -215,9 +215,7 @@ describe('feature-component', () => {
     expect(
       readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths['@acme/shell/*'],
     ).toEqual(['../../packages/shell/*/index.ts']);
-    expect(tree.readText('sheriff.config.ts')).toContain(
-      'const uses: Record<string, readonly string[]> = {};',
-    );
+    expect(tree.readText('sheriff.config.ts')).not.toContain('const uses');
   });
 
   it('a slot fill from a business domain declares the use', async () => {
@@ -236,7 +234,6 @@ describe('feature-component', () => {
     expect(tree.readText('packages/cart/provide/provide-cart-feature.ts')).toContain(
       "import { provideProductsProductAction } from '@acme/products/ui';",
     );
-    expect(tree.readText('sheriff.config.ts')).toContain("cart: ['products']");
     expect(readJsonFile(tree, 'packages/cart/package.json').dependencies['@acme/products']).toBe(
       'workspace:*',
     );
@@ -298,9 +295,7 @@ describe('feature-component', () => {
     expect(Object.keys(readJsonFile(tree, 'packages/cart/package.json').dependencies)).toEqual([
       'tslib',
     ]);
-    expect(tree.readText('sheriff.config.ts')).toContain(
-      'const uses: Record<string, readonly string[]> = {};',
-    );
+    expect(tree.readText('sheriff.config.ts')).not.toContain('const uses');
   });
 
   it('a plain smart component is exported from the layer barrel', async () => {

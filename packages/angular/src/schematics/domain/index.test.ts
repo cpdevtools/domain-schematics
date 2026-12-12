@@ -80,7 +80,7 @@ describe('domain', () => {
     expect(tree.readText('sheriff.config.ts')).toContain("web: 'src/apps/web/src/main.ts'");
   });
 
-  it('declares uses, shared, and the spec paths of the closure', async () => {
+  it('declares shared, the dependencies and the spec paths of the closure', async () => {
     let tree = await fakeWorkspace();
     tree = await run(domain({ name: 'common', layers: 'ui,model', shared: true }), tree);
     tree = await run(
@@ -93,7 +93,8 @@ describe('domain', () => {
     );
     const sheriff = tree.readText('sheriff.config.ts');
     expect(sheriff).toContain("const shared: string[] = ['common'];");
-    expect(sheriff).toContain("cart: ['products']");
+    // Which domain uses which is the package.json dependencies only.
+    expect(sheriff).not.toContain('const uses');
     expect(readJsonFile(tree, 'packages/cart/package.json').dependencies['@acme/products']).toBe(
       'workspace:*',
     );
@@ -141,5 +142,17 @@ describe('domain', () => {
       ),
     ).rejects.toThrow(/shared domain/);
     await expect(run(uses({ domain: 'products', uses: 'cart' }), tree)).rejects.toThrow(/cycle/);
+  });
+
+  it('uses adds the dependency and leaves sheriff.config.ts as it was', async () => {
+    let tree = await fakeWorkspace();
+    tree = await run(domain({ name: 'products', layers: 'data,model' }), tree);
+    tree = await run(domain({ name: 'cart', layers: 'data,model' }), tree);
+    const sheriff = tree.readText('sheriff.config.ts');
+    tree = await run(uses({ domain: 'cart', uses: 'products' }), tree);
+    expect(readJsonFile(tree, 'packages/cart/package.json').dependencies['@acme/products']).toBe(
+      'workspace:*',
+    );
+    expect(tree.readText('sheriff.config.ts')).toBe(sheriff);
   });
 });

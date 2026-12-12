@@ -1,7 +1,11 @@
 /**
  * Helpers for a workspace's `sheriff.config.ts`: the modules and rules of the domain package
- * structure, from the domains, feature sub-modules, shared domains and `uses` it declares.
+ * structure, from the domains, feature sub-modules and shared domains it declares. Which domain
+ * uses which is read from the domains' `package.json` dependencies.
  */
+
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 type Tags = readonly string[];
 type RuleFn = (context: {
@@ -9,6 +13,7 @@ type RuleFn = (context: {
   to: string;
   toTags: string[];
   fromFilePath: string;
+  fromModulePath: string;
 }) => boolean;
 
 /** The five layers, in dependency order. */
@@ -80,36 +85,148 @@ export const testingInSpecs: RuleFn = ({ to, fromFilePath }) =>
   to === 'type:testing' && isSpec(fromFilePath);
 
 /**
- * The domain rule for one domain: it may import itself, simple libraries, any shared domain (unless
- * it is shared itself), and the domains its `uses` line names.
+ * Each domain and the domains it depends on, from the `dependencies` and `peerDependencies` of
+ * `<root>/<packagesDir>/<domain>/package.json`. Thrown when they depend on each other in a cycle.
+ */
+export function domainDependencies(
+  root: string,
+  packagesDir: string,
+  domains: readonly string[],
+): ReadonlyMap<string, ReadonlySet<string>> {
+  const manifests = new Map<string, PackageManifest>();
+  for (const domain of domains) {
+    const path = join(root, packagesDir, domain, 'package.json');
+    manifests.set(
+      domain,
+      existsSync(path) ? (JSON.parse(readFileSync(path, 'utf8')) as PackageManifest) : {},
+    );
+  }
+  const domainOfPackage = new Map<string, string>();
+  for (const [domain, manifest] of manifests) {
+    if (manifest.name) domainOfPackage.set(manifest.name, domain);
+  }
+  const graph = new Map<string, Set<string>>();
+  for (const [domain, manifest] of manifests) {
+    const names = [
+      ...Object.keys(manifest.dependencies ?? {}),
+      ...Object.keys(manifest.peerDependencies ?? {}),
+    ];
+    const used = new Set<string>();
+    for (const name of names) {
+      const target = domainOfPackage.get(name);
+      if (target && target !== domain) used.add(target);
+    }
+    graph.set(domain, used);
+  }
+  const cycle = findCycle(graph);
+  if (cycle) {
+    throw new Error(
+      `The domains depend on each other in a cycle: ${cycle.join(' → ')}. ` +
+        `Remove one of these dependencies from its package.json: the lower domain declares a ` +
+        `slot and the higher one fills it.`,
+    );
+  }
+  return graph;
+}
+
+interface PackageManifest {
+  name?: string;
+  dependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+}
+
+/** A cycle in the graph, as the path that closes it (`a → b → a`), or `undefined`. */
+function findCycle(graph: ReadonlyMap<string, ReadonlySet<string>>): string[] | undefined {
+  const done = new Set<string>();
+  const path: string[] = [];
+  const visit = (node: string): string[] | undefined => {
+    const at = path.indexOf(node);
+    if (at !== -1) return [...path.slice(at), node];
+    if (done.has(node)) return undefined;
+    path.push(node);
+    for (const next of graph.get(node) ?? []) {
+      const cycle = visit(next);
+      if (cycle) return cycle;
+    }
+    path.pop();
+    done.add(node);
+    return undefined;
+  };
+  for (const node of graph.keys()) {
+    const cycle = visit(node);
+    if (cycle) return cycle;
+  }
+  return undefined;
+}
+
+/**
+ * The workspace root of a module of `domain`: its path up to `/<packagesDir>/<domain>`. Sheriff
+ * gives rules absolute paths, so the rule finds the `package.json` files wherever ESLint runs.
+ */
+function rootOf(modulePath: string, packagesDir: string, domain: string): string {
+  const path = modulePath.replace(/\\/g, '/');
+  const marker = `/${packagesDir}/${domain}`;
+  for (let at = path.lastIndexOf(marker); at !== -1; at = path.lastIndexOf(marker, at - 1)) {
+    const end = at + marker.length;
+    if (end === path.length || path[end] === '/') return path.slice(0, at);
+  }
+  throw new Error(`${modulePath} is not inside ${packagesDir}/${domain}.`);
+}
+
+/**
+ * The domain rule for one domain: it may import itself, simple libraries, and the domains its
+ * `package.json` depends on, except that a shared domain may depend on shared domains only.
+ * `dependenciesOf` gives the domain dependencies of the workspace a module is in.
  */
 export function domainRule(
   domain: string,
   shared: readonly string[],
-  uses: Readonly<Record<string, readonly string[]>>,
+  dependenciesOf: (fromModulePath: string) => ReadonlyMap<string, ReadonlySet<string>>,
 ): RuleFn {
   const isShared = shared.includes(domain);
-  const allowed = uses[domain] ?? [];
-  return ({ to }) => {
-    const target = to.replace('domain:', '');
-    return (
-      to === 'type:lib' ||
-      target === domain ||
-      (!isShared && shared.includes(target)) ||
-      allowed.includes(target)
-    );
+  return ({ to, fromModulePath }) => {
+    if (to === 'type:lib') return true;
+    if (!to.startsWith('domain:')) return false;
+    const target = to.slice('domain:'.length);
+    if (target === domain) return true;
+    if (isShared && !shared.includes(target)) return false;
+    return dependenciesOf(fromModulePath).get(domain)?.has(target) ?? false;
   };
 }
 
-/** `domainRule` for every domain, keyed `domain:<d>`. */
+/**
+ * `domainRule` for every domain, keyed `domain:<d>`. Which domain uses which is read from the
+ * domains' `package.json` files under `packagesDir` (the same folder `domainModules` takes), once
+ * per workspace; a cycle between them fails the check.
+ */
 export function domainRules(
   domains: Readonly<Record<string, readonly string[]>>,
   shared: readonly string[],
-  uses: Readonly<Record<string, readonly string[]>>,
+  packagesDir = 'packages',
 ): Record<string, RuleFn> {
-  return Object.fromEntries(
-    Object.keys(domains).map((d) => [`domain:${d}`, domainRule(d, shared, uses)]),
-  );
+  if (typeof packagesDir !== 'string') {
+    throw new Error(
+      "domainRules takes the packages folder, not a `uses` table: the domains' package.json " +
+        'dependencies say which domain uses which. Run `ng update @cpdevtools/angular-schematics` ' +
+        'to change sheriff.config.ts.',
+    );
+  }
+  const dir = packagesDir.replace(/^\.\//, '').replace(/\/+$/, '');
+  const names = Object.keys(domains);
+  const byRoot = new Map<string, ReadonlyMap<string, ReadonlySet<string>>>();
+  const rules: Record<string, RuleFn> = {};
+  for (const domain of names) {
+    rules[`domain:${domain}`] = domainRule(domain, shared, (fromModulePath) => {
+      const root = rootOf(fromModulePath, dir, domain);
+      let graph = byRoot.get(root);
+      if (!graph) {
+        graph = domainDependencies(root, dir, names);
+        byRoot.set(root, graph);
+      }
+      return graph;
+    });
+  }
+  return rules;
 }
 
 /**

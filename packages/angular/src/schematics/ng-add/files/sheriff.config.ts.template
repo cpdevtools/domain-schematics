@@ -10,7 +10,8 @@ import {
 /**
  * Module boundaries for the workspace (Sheriff): each domain package (<%= packages %>/<domain>/<layer>)
  * follows the domain and layer rules; the apps' own files are Sheriff's root module. The schematics
- * keep the four declarations below up to date.
+ * keep the three declarations below up to date. Which domain uses which is each domain's
+ * package.json dependencies: `ng g uses <domain> <other>` adds one after checking the rules.
  */
 
 /** Each domain and the entry points it has (<%= packages %>/<domain>/<entry>/index.ts). */
@@ -22,11 +23,8 @@ const domains: Record<string, readonly string[]> = {};
  */
 const featureModules: Record<string, readonly string[]> = {};
 
-/** Shared domains: any domain may use them; a shared domain uses another only through `uses`. */
+/** Shared domains: any domain may depend on them; a shared domain depends on shared domains only. */
 const shared: string[] = [];
-
-/** The domains each domain may use besides itself, the shared ones and simple libraries; one way only. */
-const uses: Record<string, readonly string[]> = {};
 
 export const config: SheriffConfig = {
   entryPoints: {<% for (const [name, path] of Object.entries(entryPoints)) { %>
@@ -39,7 +37,7 @@ export const config: SheriffConfig = {
   },
   depRules: {
     root: rootRule,
-    ...domainRules(domains, shared, uses),
+    ...domainRules(domains, shared, '<%= packages %>'),
     ...layerRules(),
     // While adopting: files Sheriff has no tag for may import each other and the root.
     noTag: ['noTag', 'root'],

@@ -4,8 +4,7 @@ import {
   assertUsesAllowed,
   domainMayUse,
   domainPackage,
-  editSheriffConfig,
-  readSheriffConfig,
+  readDomainRules,
   syncSpecClosure,
   SchematicsException,
   type WorkspacePackage,
@@ -17,7 +16,11 @@ export interface UsesOptions {
   uses: string;
 }
 
-/** Adds a domain to another's `uses` line, after checking it makes no cycle. */
+/**
+ * Makes a domain depend on another (its `package.json` dependency, which is what Sheriff's domain
+ * rule reads), after checking the rules allow it: no cycle, and a shared domain never uses a
+ * business one.
+ */
 export function uses(options: UsesOptions): Rule {
   return chain([
     (tree: Tree) => {
@@ -30,27 +33,23 @@ export function uses(options: UsesOptions): Rule {
 export default uses;
 
 /**
- * Declares that a domain uses another, refused when the rules forbid it: the `uses` line, the
- * dependency, and the spec `paths` of every domain whose closure grew.
+ * Makes a domain depend on another, refused when the rules forbid it: the dependency, and the
+ * spec `paths` of every domain whose closure grew.
  */
 export function declareUse(tree: Tree, ctx: DomainContext, to: string): void {
   const target = usedDomain(ctx, to);
-  assertUsesAllowed(readSheriffConfig(tree, ctx.ws), ctx.domain, to);
-  editSheriffConfig(tree, ctx.ws, (c) => c.addUses(ctx.domain, to));
+  assertUsesAllowed(readDomainRules(tree, ctx.ws), ctx.domain, to);
   addDomainDependency(tree, ctx, target);
 }
 
 /**
- * Lets a domain import another, for code about to: a shared domain or a declared use needs only
- * the dependency; anything else is declared as `declareUse` does, or refused.
+ * Lets a domain import another, for code about to: nothing to do when it already depends on it;
+ * otherwise the dependency is added as `declareUse` does, or refused.
  */
 export function ensureUse(tree: Tree, ctx: DomainContext, to: string): void {
-  const target = usedDomain(ctx, to);
-  if (domainMayUse(readSheriffConfig(tree, ctx.ws), ctx.domain, to)) {
-    addDomainDependency(tree, ctx, target);
-  } else {
-    declareUse(tree, ctx, to);
-  }
+  usedDomain(ctx, to);
+  if (domainMayUse(readDomainRules(tree, ctx.ws), ctx.domain, to)) return;
+  declareUse(tree, ctx, to);
 }
 
 function usedDomain(ctx: DomainContext, to: string): WorkspacePackage {

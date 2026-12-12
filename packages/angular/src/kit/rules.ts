@@ -38,22 +38,28 @@ export function layerMayImport(from: ModuleType, to: ModuleType, fromSpec = fals
   return LAYER_RULE[from].includes(to);
 }
 
-/** The domain rule's inputs: which domains are shared and which may use which. */
+/**
+ * The domain rule's inputs: which domains are shared, and which domains each one depends on (its
+ * `package.json` dependencies, see `domainUses`).
+ */
 export interface DomainRules {
   readonly shared: readonly string[];
   readonly uses: Readonly<Record<string, readonly string[]>>;
 }
 
-/** Whether the domain rule allows `from` to import `to`: itself, a shared domain, or a declared use. */
+/**
+ * Whether the domain rule allows `from` to import `to`: itself, or a domain its `package.json`
+ * depends on (a shared domain only a shared one).
+ */
 export function domainMayUse(rules: DomainRules, from: string, to: string): boolean {
   if (from === to) return true;
-  if (rules.shared.includes(to) && !rules.shared.includes(from)) return true;
+  if (rules.shared.includes(from) && !rules.shared.includes(to)) return false;
   return (rules.uses[from] ?? []).includes(to);
 }
 
 /**
- * The cycle that adding `from → to` to `uses` would close, as the path from `to` back to `from`,
- * or `undefined` if there is none.
+ * The cycle that a dependency `from → to` would close, as the path from `to` back to `from`, or
+ * `undefined` if there is none.
  */
 export function usesCycle(
   uses: Readonly<Record<string, readonly string[]>>,
@@ -74,7 +80,7 @@ export function usesCycle(
   return visit(to) ? [...path, from] : undefined;
 }
 
-/** Throws, with the rule's message, when `from` may not declare that it uses `to`. */
+/** Throws, with the rule's message, when `from` may not depend on `to`. */
 export function assertUsesAllowed(rules: DomainRules, from: string, to: string): void {
   if (from === to) throw new SchematicsException(`A domain cannot use itself (${from}).`);
   if (rules.shared.includes(from) && !rules.shared.includes(to)) {

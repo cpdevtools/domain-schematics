@@ -30,7 +30,7 @@
     "deps": {
       "type": "string",
       "default": "",
-      "description": "The business domains it uses (its `uses` line), comma-separated."
+      "description": "The domains it uses (its package.json dependencies), comma-separated."
     },
     "shared": {
       "type": "boolean",
