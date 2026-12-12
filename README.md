@@ -27,3 +27,11 @@ pnpm exec git-flow-schematics github
 
 Releases run through [git-flow](https://github.com/cpdevtools/git-flow). `pnpm build`, `pnpm test`,
 `pnpm lint` and `pnpm typecheck` at the root run every package through `devutil`.
+
+## Skills for Claude Code
+
+[`packages/domain-schematics-skills`](packages/domain-schematics-skills) is the
+`cpdevtools-schematics` plugin for [Claude Code](https://claude.com/claude-code): one skill per
+package, each an index over that package's README. The READMEs stay the documentation; after
+changing one, `pnpm sync.skills` copies it into the plugin, and the project's test fails when a copy
+is out of date.

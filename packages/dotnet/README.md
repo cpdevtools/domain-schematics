@@ -85,13 +85,16 @@ What `library` writes:
 | ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `projects/<Project>/src/<Project>.csproj`  | Root namespace, package id and description (or `IsPackable` false), XML docs, ASP.NET Core, `InternalsVisibleTo` the tests project, Injectio and NsDepCop as build-time references. A packable one embeds its symbols and sources in the assembly: `gitflow pack` publishes the `.nupkg` alone. A named one (`Integrations`) references the root library's project when there is one |
 | `projects/<Project>/src/config.nsdepcop`   | Inherits `projects/config.nsdepcop`; rules for the project alone go here                                                                                                                                                                                                                                                                                                             |
-| `projects/<Project>/package.json`          | `build`, `format`, `fix` and `github.actions.build`, and `github.actions.pack` (`gitflow pack`) when packable. Named from the root package's scope and the project without its first segment: `@acme/orders-integrations`. A named one has the root library's package as a `workspace:*` dependency, so pnpm builds the root library first                                           |
+| `projects/<Project>/package.json`          | `build`, `format`, `fix`, `git.pre-commit` and `github.actions.build`, and `github.actions.pack` (`gitflow pack`) when packable. Named from the root package's scope and the project without its first segment: `@acme/orders-integrations`. A named one has the root library's package as a `workspace:*` dependency, so pnpm builds the root library first                         |
 | `projects/<Project>/release-artifacts.yml` | When packable: the `dotnet-lib` artifact git-flow builds, packs and publishes on release, to the first NuGet registry in `.publish/registries.yml` (`github-nuget` when there is none)                                                                                                                                                                                               |
 | `Directory.Packages.props`                 | Injectio and NsDepCop versions, when missing                                                                                                                                                                                                                                                                                                                                         |
 | `pnpm-workspace.yaml`                      | `projects/*`, when missing                                                                                                                                                                                                                                                                                                                                                           |
 
 Injectio writes the project's registration method from the attributes on its classes:
 `[RegisterScoped]` on a class in `Acme.Orders` puts it in `services.AddAcmeOrders()`.
+
+Every project's `git.pre-commit` script formats its sources with CSharpier and stages the result:
+the pre-commit hook `git-flow-schematics init` writes runs it in each project.
 
 A new layer holds a `.gitkeep` so git keeps the folder; the schematics that add classes to a layer
 remove it. A domain exists once it has a layer folder, so a folder holding only nested domains
@@ -111,7 +114,7 @@ What `service` writes:
 | `src/Program.cs`           | Registrations checked at startup in every environment (`ValidateOnBuild`, `ValidateScopes`), the OpenAPI document at `/openapi/v1.json`, request validation, and the root library's `Add<Root>()` |
 | `src/config.nsdepcop`      | Its endpoints (`<Root>.Api.*`) and `Program.cs` (the global namespace) may not use a Data layer                                                                                                   |
 | `src/appsettings.json`     | Logging levels and allowed hosts                                                                                                                                                                  |
-| `package.json`             | `build`, `start`, `format`, `fix` and `github.actions.build`                                                                                                                                      |
+| `package.json`             | `build`, `start`, `format`, `fix`, `git.pre-commit` and `github.actions.build`                                                                                                                    |
 | `Directory.Packages.props` | `Microsoft.AspNetCore.OpenApi` (11.x) and NsDepCop, when missing                                                                                                                                  |
 
 What `tests` writes:
@@ -123,7 +126,7 @@ What `tests` writes:
 | `src/RegistrationsTests.cs`      | With libraries: fails when a registered service cannot be built from the other registrations                                                                             |
 | `src/Support/ApiTestHost.cs`     | With the service: the service's own `Program`, in memory, in the Production environment                                                                                  |
 | `src/OpenApiDocumentTests.cs`    | With the service: it starts and serves `/openapi/v1.json`                                                                                                                |
-| `package.json`                   | `build`, `test`, `format`, `fix`, `github.actions.build` and `github.actions.test`; the projects' packages as `workspace:*` dependencies                                 |
+| `package.json`                   | `build`, `test`, `format`, `fix`, `git.pre-commit`, `github.actions.build` and `github.actions.test`; the projects' packages as `workspace:*` dependencies               |
 | `Directory.Packages.props`       | xunit.v3, and `Microsoft.AspNetCore.Mvc.Testing` (11.x), when missing                                                                                                    |
 
 Run it after the projects it tests: projects created later are not added to it. With no projects it
@@ -137,6 +140,8 @@ The config:
   "projects": "projects"
 }
 ```
+
+`init --projects <folder>` names another folder for the projects.
 
 ## The kit
 

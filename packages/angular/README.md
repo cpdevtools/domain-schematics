@@ -23,14 +23,16 @@ that already has a root `angular.json`, `ng add @cpdevtools/angular-schematics` 
 
 What `init` writes:
 
-| Where                           | What                                                                                                                                                       |
-| ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `package.json` `domainPackages` | `scope` (what every package name starts with, `@scope/` or `@scope/product-`), `prefix`, the folders                                                       |
-| `package.json` scripts          | `generate.<schematic>` for every generator, `check.boundaries` (`sheriff verify <entry points>`)                                                           |
-| `angular.json`                  | The root workspace file with the collection registered                                                                                                     |
-| `sheriff.config.ts`             | The modules and rules of the structure, from `domains`, `featureModules` and `shared`; which domain uses which is the domains' `package.json` dependencies |
-| `tools/eslint-sheriff.mjs`      | Sheriff's rules as an ESLint fragment every package config spreads in                                                                                      |
-| `.vscode/settings.json`         | Auto-imports use entry points; the workspace TypeScript is the one loaded                                                                                  |
+| Where                            | What                                                                                                                                                       |
+| -------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `package.json` `domainPackages`  | `scope` (what every package name starts with, `@scope/` or `@scope/product-`), `prefix`, the folders, `sheriffConfig` (the config file's path)             |
+| `package.json` scripts           | `generate.<schematic>` for every generator, `check.boundaries` (`sheriff verify <entry points>`)                                                           |
+| `package.json` `devDependencies` | `@softarc/sheriff-core` and `@softarc/eslint-plugin-sheriff`, when missing                                                                                 |
+| `tsconfig.json`                  | The root `compilerOptions.paths`, where each new package is mapped; the file is created when missing                                                       |
+| `angular.json`                   | The root workspace file with the collection registered                                                                                                     |
+| `sheriff.config.ts`              | The modules and rules of the structure, from `domains`, `featureModules` and `shared`; which domain uses which is the domains' `package.json` dependencies |
+| `tools/eslint-sheriff.mjs`       | Sheriff's rules as an ESLint fragment every package config spreads in                                                                                      |
+| `.vscode/settings.json`          | Auto-imports use entry points; the workspace TypeScript is the one loaded                                                                                  |
 
 The `ng` that runs at the root must be Angular CLI **22.2 or later**: 22.1 sorts positional options
 by index and treats index 0 as unset, so `ng g feature-component <name> <domain>` hands the first
@@ -51,11 +53,46 @@ schematics find the packages through `pnpm-workspace.yaml`, so it must list each
 holding every project: there the app's project is the one whose `root` is the app's folder
 (`src/apps/web`), and that is where a new package's `prebundle.exclude` entry goes.
 
+## Layout
+
+```
+apps/<app>/                an app
+packages/<domain>/         a domain package, <scope><domain>
+├─ index.ts                the main entry: VERSION and nothing else
+├─ provide/                the featureset, routes, nav entries, slot registrations
+├─ feature/                smart components, routed pages
+│  └─ <page>/              a sub-module: a smart component loaded on its own
+├─ ui/                     presentational components, pipes, slots
+├─ data/                   stores, API access, workers
+├─ model/                  types, constants, pure functions
+└─ testing/                test doubles
+libs/<name>/               a simple library: no layers
+```
+
+A domain has only the layers it needs. Each layer is an entry point of the package
+(`<scope><domain>/<layer>`, its `index.ts`), and each may import:
+
+| Layer     | May import               |
+| --------- | ------------------------ |
+| `provide` | feature, ui, data, model |
+| `feature` | feature, ui, data, model |
+| `ui`      | ui, model                |
+| `data`    | data, model              |
+| `model`   | model                    |
+| `testing` | testing, data, model     |
+
+Every layer may also import simple libraries. `testing` is imported from `*.spec.ts` files only.
+The main entry imports nothing, a simple library imports simple libraries only, and an app's own
+files may import anything. The table is the layer rule; the domain rule says which domains a domain
+may reach at all: itself and the ones its `package.json` depends on (see
+[The Sheriff helpers](#the-sheriff-helpers)).
+
 ## The schematics
 
 Every schematic adds what it creates to the layer's `index.ts`, refuses a placement the rules
 forbid (a dependency cycle between domains, a shared domain using a business one, a name that is not a layer), works
 with `--dry-run`, and formats only the files it touched with the workspace's prettier.
+`ng g <schematic> --help` lists every option of a schematic.
 
 | Schematic                                                | Creates or changes                                                                                                                                                                                                                                                                                                                                                                                                          |
 | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -72,18 +109,25 @@ with `--dry-run`, and formats only the files it touched with the workspace's pre
 | `worker <name> <domain>`                                 | `<name>.worker.ts` and `start<Name>Worker()` in `data/<noun>/`, `tsconfig.worker.json`, the worker glob excluded from the package tsconfig, the typecheck step, Sheriff's entry point and `check.boundaries`                                                                                                                                                                                                                |
 | `uses <domain> <uses>`                                   | Makes a domain depend on another (its `package.json` dependency) after checking the rules allow it: no cycle, no shared domain using a business one; the dependency goes in alphabetical place                                                                                                                                                                                                                              |
 | `move <from> <to> [--symbol <name>] [--manifest <json>]` | Moves files, a folder, or an exported symbol, and rewrites every import (below)                                                                                                                                                                                                                                                                                                                                             |
-| `extract-domain <name> <folder> [--layer]`               | `domain` plus `move`: an app folder lands in one layer, exported from its barrel                                                                                                                                                                                                                                                                                                                                            |
+| `extract-domain <name> <folder> [--layer] [--layers]`    | `domain` plus `move`: an app folder lands in one layer, exported from its barrel                                                                                                                                                                                                                                                                                                                                            |
 | `publishable <name>`                                     | Makes a domain or library publishable through git-flow (below)                                                                                                                                                                                                                                                                                                                                                              |
 
 No layer is ever created silently. `domain` makes exactly the layers it is told; a generator that
 needs a layer the domain does not have asks before adding it, and without a terminal to ask on it
 refuses and names the command (`ng g layer cart data`). `extract-domain` creates the target layer
-and whatever `--layers` names. The layer's barrel exports what moved in: a file of the layer's own
+(`--layer`, `feature` unless given) and the layers `--layers` names, which is all five unless it is
+given. The layer's barrel exports what moved in: a file of the layer's own
 module directly, and a sub-module (a folder with an `index.ts`, at any depth) through its own
 barrel (`./pages/summary`), never one of its files.
 
 The first spec a package gets adds its `test` and `github.actions.test` scripts: `ng test` fails
 when it finds no spec, and the workspace runner skips a package without a `test` script.
+
+`store`, `store-feature`, `worker` and `slot` put their file in a noun folder named after it;
+`--path` names another. `store`, `store-feature` and `feature-component --store` add `@ngrx/signals`
+to the package as a dev and peer dependency when it has none, at the version the workspace already
+uses. A `--routed` component's route path is its name without a `-page` suffix; `--route` gives
+another.
 
 ### `move`
 
@@ -148,8 +192,9 @@ Inside the workspace a domain package is never built on its own: the apps compil
   its built `dist/`.
 - `github.actions.build` (`ng build`), `github.actions.pack` (`gitflow pack`), `ng-packagr` as a dev
   dependency, and a `release-artifacts.yml` with an `ng-lib` artifact (`directory: .`, `packDir:
-dist`) for the first npm registry in `.publish/registries.yml`. A library gets a `tsc` build and
-  an `npm` artifact instead.
+dist`) for the first npm registry in `.publish/registries.yml` (`github-npm` when there is none;
+  `--registry` names another). A library gets a `tsc` build and an `npm` artifact instead. Either
+  way the package stops being `private`.
 
 **One rule changes for a publishable package.** ng-packagr compiles each entry point with its own
 `rootDir`, so a layer cannot import another layer relatively (`../data`): between two layers of a
