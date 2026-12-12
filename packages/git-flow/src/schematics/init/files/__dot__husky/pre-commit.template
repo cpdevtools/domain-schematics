@@ -6,6 +6,12 @@ if git ls-files -z pnpm-lock.yaml package.json '*/package.json' | xargs -0 -r gr
   exit 1
 fi
 
+# In a linked worktree git hands a hook GIT_DIR but no work tree, so a git command run from a
+# project folder takes that folder as the repository root: `git add .` there empties the index.
+# Naming the root makes every git command below, and in the project scripts, use the real one.
+GIT_WORK_TREE="$(git rev-parse --show-toplevel)"
+export GIT_WORK_TREE
+
 syncpack format
 # Per-project steps: a project's `git.pre-commit` script (formatting its sources, say).
 pnpm run -r --if-present git.pre-commit
