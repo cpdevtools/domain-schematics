@@ -1,11 +1,7 @@
 import type { Tree } from '@angular-devkit/schematics';
-import { readJsonIfExists, updateJson, upsertJson } from '@cpdevtools/schematics-kit';
-import {
-  domainClosure,
-  workspacePackages,
-  type PackageJson,
-  type WorkspacePackage,
-} from './packages';
+import { readJson, updateJson, upsertJson } from '@cpdevtools/schematics-kit';
+import { setJsonValue } from '@cpdevtools/ts-dev-utilities/json';
+import { workspacePackages, type PackageJson, type WorkspacePackage } from './packages';
 import { ENTRY_POINTS } from './rules';
 import { normalizeFolder, packageName, type DomainPackagesConfig } from './workspace';
 
@@ -67,55 +63,28 @@ export function removeRootTsconfigPaths(tree: Tree, name: string): void {
 }
 
 /**
- * Writes a domain package's `tsconfig.spec.json` `paths` and dev dependencies for its closure: the
- * domains it depends on, and theirs, map to their sources (`../<d>/*\/index.ts`); the other
- * workspace packages those need become dev dependencies, because a dependency compiled from source
- * imports them from this package's location.
+ * Creates a package's `tsconfig.spec.json` if it has none, with `rootDir` at the workspace root: the
+ * packages it depends on resolve through their workspace links, to sources outside it. Its `paths`
+ * map nothing but a publishable package's own name to its sources, added to what is there, so its
+ * test build compiles one copy of it (through node_modules it would load a second).
  */
-export function syncSpecClosure(tree: Tree, ws: DomainPackagesConfig, pkg: WorkspacePackage): void {
-  const packages = workspacePackages(tree, ws);
-  const self = packages.find((p) => p.dir === pkg.dir) ?? pkg;
-  const closure = domainClosure(packages, self);
-  const specPath = `${self.dir}/tsconfig.spec.json`;
-  const depth = self.dir.split('/').length;
-  const up = '../'.repeat(depth);
-  const paths: Record<string, string[]> = {};
-  // A publishable package imports its own layers by name: resolved to its sources here, so the
-  // test build compiles one copy of them (through node_modules it would load a second).
-  if (self.publishable) paths[`${self.name}/*`] = ['./*/index.ts'];
-  for (const dep of closure.domains) {
-    paths[`${dep.name}/*`] = [`${up}${dep.dir}/*/index.ts`];
-  }
-  for (const dep of closure.others) {
-    const main = readJsonIfExists<PackageJson>(tree, `${dep.dir}/package.json`)?.exports?.['.'];
-    const target = typeof main === 'string' ? main.replace(/^\.\//, '') : 'index.ts';
-    paths[dep.name] = [`${up}${dep.dir}/${target}`];
-  }
+export function writeSpecConfig(tree: Tree, ws: DomainPackagesConfig, pkg: WorkspacePackage): void {
+  const self = workspacePackages(tree, ws).find((p) => p.dir === pkg.dir) ?? pkg;
+  const up = '../'.repeat(self.dir.split('/').length);
   upsertJson<{ extends?: string; compilerOptions?: Record<string, unknown> }>(
     tree,
-    specPath,
+    `${self.dir}/tsconfig.spec.json`,
     {
       extends: './tsconfig.json',
       compilerOptions: { rootDir: up.replace(/\/$/, '') || '.', paths: {} },
     },
     (spec) => {
+      if (!self.publishable) return;
       spec.compilerOptions ??= {};
-      const existing = (spec.compilerOptions.paths ?? {}) as Record<string, string[]>;
-      // Keep entries the schematics did not write (a hand-added mapping), replace the rest.
-      const kept = Object.fromEntries(
-        Object.entries(existing).filter(([key]) => !key.startsWith(ws.scope)),
-      );
-      spec.compilerOptions.paths = { ...kept, ...paths };
+      const paths = (spec.compilerOptions.paths ?? {}) as Record<string, string[]>;
+      spec.compilerOptions.paths = { ...paths, [`${self.name}/*`]: ['./*/index.ts'] };
     },
   );
-  if (closure.others.length > 0) {
-    updateJson<PackageJson>(tree, `${self.dir}/package.json`, (p) => {
-      p.devDependencies ??= {};
-      for (const dep of closure.others) {
-        if (!p.dependencies?.[dep.name]) p.devDependencies[dep.name] ??= 'workspace:*';
-      }
-    });
-  }
 }
 
 /** The app folders (`apps/*` with a `package.json`). */
@@ -208,12 +177,21 @@ export function wireApps(
   for (const appDir of appDirs(tree, ws)) wireApp(tree, ws, appDir, pkg);
 }
 
-/** Adds a workspace dependency to a package, as `workspace:*`. */
+/**
+ * Adds a workspace dependency to a package, as `workspace:*`, in alphabetical place: before the
+ * first dependency that sorts after it, the others staying where they are.
+ */
 export function addWorkspaceDependency(tree: Tree, packageDir: string, name: string): void {
-  updateJson<PackageJson>(tree, `${packageDir}/package.json`, (p) => {
-    p.dependencies ??= {};
-    p.dependencies[name] ??= 'workspace:*';
-  });
+  const path = `${packageDir}/package.json`;
+  const dependencies = readJson<PackageJson>(tree, path).dependencies;
+  if (dependencies?.[name] !== undefined) return;
+  const entries = Object.entries(dependencies ?? {});
+  const at = entries.findIndex(([key]) => key > name);
+  entries.splice(at === -1 ? entries.length : at, 0, [name, 'workspace:*']);
+  tree.overwrite(
+    path,
+    setJsonValue(tree.readText(path), ['dependencies'], Object.fromEntries(entries)),
+  );
 }
 
 /** The package name a domain has (`<scope><domain>`), as a convenience for the schematics. */

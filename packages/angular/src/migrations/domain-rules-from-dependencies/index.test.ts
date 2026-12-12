@@ -52,11 +52,9 @@ describe('domain-rules-from-dependencies', () => {
     expect(readJsonFile(tree, 'packages/products/package.json').dependencies['@acme/common']).toBe(
       'workspace:*',
     );
-    expect(
-      readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths[
-        '@acme/products/*'
-      ],
-    ).toEqual(['../../packages/products/*/index.ts']);
+    expect(readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths).toEqual(
+      {},
+    );
   });
 
   it('changes nothing in a workspace that has no uses table', async () => {
