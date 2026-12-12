@@ -154,7 +154,10 @@ describe('feature-component', () => {
 
   it('a routed page on a domain without a featureset lists the new featureset in the app', async () => {
     let tree = await cartWorkspace();
-    tree = await run(featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true }), tree);
+    tree = await run(
+      featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true }),
+      tree,
+    );
     const config = tree.readText('apps/web/src/app/app.config.ts');
     expect(config).toContain("import { provideCartFeature } from '@acme/cart/provide';");
     expect(config).toMatch(/providers: \[provideCartFeature\(\), provideRouter\(routes\)\]/);
@@ -180,7 +183,10 @@ describe('feature-component', () => {
   it('a domain that already has a featureset is not listed in the app again', async () => {
     let tree = await cartWorkspace();
     tree = await run(featureset({ domain: 'cart' }), tree);
-    tree = await run(featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true }), tree);
+    tree = await run(
+      featureComponent({ name: 'saved-carts-page', domain: 'cart', routed: true }),
+      tree,
+    );
     tree = await run(featureComponent({ name: 'cart-page', domain: 'cart', routed: true }), tree);
     const config = tree.readText('apps/web/src/app/app.config.ts');
     expect(config.match(/provideCartFeature\(\)/g)).toHaveLength(1);
@@ -212,9 +218,9 @@ describe('feature-component', () => {
     expect(readJsonFile(tree, 'packages/cart/package.json').dependencies['@acme/shell']).toBe(
       'workspace:*',
     );
-    expect(
-      readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths['@acme/shell/*'],
-    ).toEqual(['../../packages/shell/*/index.ts']);
+    expect(readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths).toEqual(
+      {},
+    );
     expect(tree.readText('sheriff.config.ts')).not.toContain('const uses');
   });
 
@@ -237,11 +243,9 @@ describe('feature-component', () => {
     expect(readJsonFile(tree, 'packages/cart/package.json').dependencies['@acme/products']).toBe(
       'workspace:*',
     );
-    expect(
-      readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths[
-        '@acme/products/*'
-      ],
-    ).toEqual(['../../packages/products/*/index.ts']);
+    expect(readJsonFile(tree, 'packages/cart/tsconfig.spec.json').compilerOptions.paths).toEqual(
+      {},
+    );
   });
 
   it('a slot fill the domain rule forbids is refused', async () => {

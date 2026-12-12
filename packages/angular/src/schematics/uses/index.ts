@@ -5,7 +5,6 @@ import {
   domainMayUse,
   domainPackage,
   readDomainRules,
-  syncSpecClosure,
   SchematicsException,
   type WorkspacePackage,
 } from '../../kit';
@@ -32,14 +31,11 @@ export function uses(options: UsesOptions): Rule {
 
 export default uses;
 
-/**
- * Makes a domain depend on another, refused when the rules forbid it: the dependency, and the
- * spec `paths` of every domain whose closure grew.
- */
+/** Makes a domain depend on another (its `package.json` dependency), refused when the rules forbid it. */
 export function declareUse(tree: Tree, ctx: DomainContext, to: string): void {
   const target = usedDomain(ctx, to);
   assertUsesAllowed(readDomainRules(tree, ctx.ws), ctx.domain, to);
-  addDomainDependency(tree, ctx, target);
+  addWorkspaceDependency(tree, ctx.dir, target.name);
 }
 
 /**
@@ -56,13 +52,4 @@ function usedDomain(ctx: DomainContext, to: string): WorkspacePackage {
   const target = domainPackage(ctx.packages, to);
   if (!target) throw new SchematicsException(`No domain "${to}" to use.`);
   return target;
-}
-
-function addDomainDependency(tree: Tree, ctx: DomainContext, target: WorkspacePackage): void {
-  addWorkspaceDependency(tree, ctx.dir, target.name);
-  // The closure of every domain that depends on this one grew with it.
-  for (const pkg of ctx.packages) {
-    if (pkg.kind === 'domain' && tree.exists(`${pkg.dir}/tsconfig.spec.json`))
-      syncSpecClosure(tree, ctx.ws, pkg);
-  }
 }

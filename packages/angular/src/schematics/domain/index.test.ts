@@ -1,3 +1,4 @@
+import type { Tree } from '@angular-devkit/schematics';
 import { domain } from './index';
 import { uses } from '../uses';
 import { fakeWorkspace, filesUnder, readJsonFile, run } from '../../testing/workspace';
@@ -80,7 +81,7 @@ describe('domain', () => {
     expect(tree.readText('sheriff.config.ts')).toContain("web: 'src/apps/web/src/main.ts'");
   });
 
-  it('declares shared, the dependencies and the spec paths of the closure', async () => {
+  it('declares shared and the dependencies; the spec config maps none of them', async () => {
     let tree = await fakeWorkspace();
     tree = await run(domain({ name: 'common', layers: 'ui,model', shared: true }), tree);
     tree = await run(
@@ -100,10 +101,11 @@ describe('domain', () => {
     );
     const spec = readJsonFile(tree, 'packages/cart/tsconfig.spec.json');
     expect(spec.compilerOptions.rootDir).toBe('../..');
-    expect(spec.compilerOptions.paths).toEqual({
-      '@acme/products/*': ['../../packages/products/*/index.ts'],
-      '@acme/common/*': ['../../packages/common/*/index.ts'],
-    });
+    // The dependencies resolve through their workspace links.
+    expect(spec.compilerOptions.paths).toEqual({});
+    expect(readJsonFile(tree, 'packages/cart/package.json').devDependencies['@acme/common']).toBe(
+      undefined,
+    );
   });
 
   it('creates no layers it was not told about, and refuses without any', async () => {
@@ -155,4 +157,30 @@ describe('domain', () => {
     );
     expect(tree.readText('sheriff.config.ts')).toBe(sheriff);
   });
+
+  it('uses puts the dependency in alphabetical place and changes no other file', async () => {
+    let tree = await fakeWorkspace();
+    tree = await run(domain({ name: 'common', layers: 'model', shared: true }), tree);
+    tree = await run(domain({ name: 'products', layers: 'data,model' }), tree);
+    tree = await run(domain({ name: 'cart', layers: 'data,model', deps: 'common' }), tree);
+    tree = await run(domain({ name: 'orders', layers: 'data,model', deps: 'cart' }), tree);
+    const before = snapshot(tree);
+    tree = await run(uses({ domain: 'cart', uses: 'products' }), tree);
+    const after = snapshot(tree);
+    expect(Object.keys(readJsonFile(tree, 'packages/cart/package.json').dependencies)).toEqual([
+      '@acme/common',
+      '@acme/products',
+      ...Object.keys(JSON.parse(before['packages/cart/package.json']).dependencies).slice(1),
+    ]);
+    const changed = Object.keys(after).filter((path) => after[path] !== before[path]);
+    expect(changed).toEqual(['packages/cart/package.json']);
+  });
 });
+
+function snapshot(tree: Tree): Record<string, string> {
+  const files: Record<string, string> = {};
+  tree.visit((path) => {
+    files[path.slice(1)] = tree.readText(path);
+  });
+  return files;
+}

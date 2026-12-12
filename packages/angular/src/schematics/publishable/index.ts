@@ -16,10 +16,10 @@ import {
   names,
   normalizeImports,
   readSheriffConfig,
-  syncSpecClosure,
   updateJson,
   workspace,
   workspacePackages,
+  writeSpecConfig,
   type DomainPackagesConfig,
   type PackageJson,
   type WorkspacePackage,
@@ -131,7 +131,7 @@ function makeDomainPublishable(
   // from here on, and the specs resolve that name to the sources.
   const fresh = workspacePackages(tree, ws);
   const self = fresh.find((p) => p.dir === pkg.dir)!;
-  syncSpecClosure(tree, ws, self);
+  writeSpecConfig(tree, ws, self);
   const tsws = loadTsWorkspace({ tree, ws, packages: fresh });
   let rewritten = 0;
   for (const file of tsws.project.getSourceFiles()) {

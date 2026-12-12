@@ -13,10 +13,10 @@ import {
   names,
   packageName,
   readDomainRules,
-  syncSpecClosure,
   wireApps,
   workspace,
   workspacePackages,
+  writeSpecConfig,
   type EntryPoint,
 } from '../../kit';
 import { format, rootLicense, templates } from '../common';
@@ -120,6 +120,6 @@ export function createDomain(
   wireApps(tree, ws, { name: pkgName, dir, kind: 'domain' });
   for (const dep of deps) addWorkspaceDependency(tree, dir, packageName(ws, dep));
   const created = workspacePackages(tree, ws).find((p) => p.dir === dir)!;
-  syncSpecClosure(tree, ws, created);
+  writeSpecConfig(tree, ws, created);
   return { name, dir, packageName: pkgName };
 }

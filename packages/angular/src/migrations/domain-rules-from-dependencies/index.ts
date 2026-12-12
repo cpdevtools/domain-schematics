@@ -3,7 +3,6 @@ import {
   addWorkspaceDependency,
   domainPackage,
   openSheriffConfig,
-  syncSpecClosure,
   workspace,
   workspacePackages,
 } from '../../kit';
@@ -42,11 +41,6 @@ export function domainRulesFromDependencies(): Rule {
       if (editor.dirty) tree.overwrite(ws.sheriffConfig, editor.text);
 
       if (added.length > 0) {
-        for (const pkg of workspacePackages(tree, ws)) {
-          if (pkg.kind === 'domain' && tree.exists(`${pkg.dir}/tsconfig.spec.json`)) {
-            syncSpecClosure(tree, ws, pkg);
-          }
-        }
         context.logger.info(
           `Dependencies the uses table had and package.json lacked, now added:\n  ${added.join('\n  ')}`,
         );
