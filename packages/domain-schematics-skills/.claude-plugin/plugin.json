@@ -1,0 +1,8 @@
+{
+  "name": "cpdevtools-schematics",
+  "description": "Generating and changing domain-structured code with the cpdevtools schematics (Angular domain packages, .NET domain services, a repo's git-flow setup) and writing collections on their kit, from the packages' own READMEs.",
+  "author": { "name": "cpdevtools" },
+  "license": "MIT",
+  "repository": "https://github.com/cpdevtools/domain-schematics",
+  "dependencies": ["cpdevtools-gitflow"]
+}
