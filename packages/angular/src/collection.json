@@ -62,7 +62,7 @@
       "schema": "./schematics/worker/schema.json"
     },
     "uses": {
-      "description": "Adds a domain to another's uses line, after checking it makes no cycle.",
+      "description": "Makes a domain depend on another (its package.json dependency), after checking the rules allow it.",
       "factory": "./schematics/uses/index#uses",
       "schema": "./schematics/uses/schema.json"
     },

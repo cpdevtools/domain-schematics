@@ -12,7 +12,7 @@ import {
   isEntryPoint,
   names,
   packageName,
-  readSheriffConfig,
+  readDomainRules,
   syncSpecClosure,
   wireApps,
   workspace,
@@ -85,12 +85,12 @@ export function createDomain(
   }
   const ordered = ENTRY_POINTS.filter((e) => layers.includes(e)) as EntryPoint[];
 
-  const sheriff = readSheriffConfig(tree, ws);
+  const rules = readDomainRules(tree, ws);
   const deps = list(options.deps);
   for (const dep of deps) {
     if (!domainPackage(packages, dep)) throw new SchematicsException(`No domain "${dep}" to use.`);
     assertUsesAllowed(
-      { shared: options.shared ? [...sheriff.shared, name] : sheriff.shared, uses: sheriff.uses },
+      { shared: options.shared ? [...rules.shared, name] : rules.shared, uses: rules.uses },
       name,
       dep,
     );
@@ -115,7 +115,6 @@ export function createDomain(
   editSheriffConfig(tree, ws, (c) => {
     c.setDomain(name, ordered);
     if (options.shared) c.addShared(name);
-    for (const dep of deps) c.addUses(name, dep);
   });
   addRootTsconfigPaths(tree, pkgName, dir);
   wireApps(tree, ws, { name: pkgName, dir, kind: 'domain' });

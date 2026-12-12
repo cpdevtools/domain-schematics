@@ -2,12 +2,7 @@ import type { Tree } from '@angular-devkit/schematics';
 import { parseWorkspacePatterns } from '@cpdevtools/ts-dev-utilities/project';
 import { readJsonIfExists } from '@cpdevtools/schematics-kit';
 import { ENTRY_POINTS, isEntryPoint, type EntryPoint } from './rules';
-import {
-  isInFolder,
-  nameOfPackage,
-  normalizeFolder,
-  type DomainPackagesConfig,
-} from './workspace';
+import { isInFolder, nameOfPackage, normalizeFolder, type DomainPackagesConfig } from './workspace';
 
 /** A `package.json` as the schematics read it. */
 export interface PackageJson {
@@ -161,6 +156,28 @@ export function domainPackage(
   domain: string,
 ): WorkspacePackage | undefined {
   return packages.find((p) => p.kind === 'domain' && p.shortName === domain);
+}
+
+/**
+ * The domains each domain depends on: the domain packages among its `dependencies` and
+ * `peerDependencies`, by domain name. Sheriff's domain rule reads the same.
+ */
+export function domainUses(packages: readonly WorkspacePackage[]): Record<string, string[]> {
+  const domains = packages.filter((p) => p.kind === 'domain' && p.shortName);
+  const byName = new Map(domains.map((p) => [p.name, p.shortName!]));
+  const uses: Record<string, string[]> = {};
+  for (const pkg of domains) {
+    const names = [
+      ...Object.keys(pkg.packageJson.dependencies ?? {}),
+      ...Object.keys(pkg.packageJson.peerDependencies ?? {}),
+    ];
+    uses[pkg.shortName!] = [
+      ...new Set(
+        names.map((n) => byName.get(n)).filter((d): d is string => !!d && d !== pkg.shortName),
+      ),
+    ].sort();
+  }
+  return uses;
 }
 
 /** The package a file path belongs to (the longest matching dir), if any. */

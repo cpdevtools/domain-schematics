@@ -126,8 +126,7 @@ export default featureComponent;
 
 /**
  * Filling a slot of another domain imports that domain's `ui`: the domain rule has to allow it,
- * and the dependency (and, unless the domain is shared or already used, the `uses` line) comes
- * with it.
+ * and the dependency comes with it.
  */
 function useSlotDomain(tree: Tree, ctx: DomainContext, slot: string, slotDomain: string): void {
   try {
