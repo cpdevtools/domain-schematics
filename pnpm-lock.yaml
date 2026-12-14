@@ -186,11 +186,11 @@ importers:
   .:
     devDependencies:
       '@cpdevtools/git-flow':
-        specifier: ^1.5.0
-        version: 1.5.0
+        specifier: ^1.5.1
+        version: 1.5.1
       '@cpdevtools/git-flow-cli':
-        specifier: ^1.5.0
-        version: 1.5.0(supports-color@8.1.1)
+        specifier: ^1.5.1
+        version: 1.5.1(supports-color@8.1.1)
       '@cpdevtools/ts-dev-utilities-cli':
         specifier: ^1.2.2
         version: 1.2.2
@@ -421,13 +421,13 @@ packages:
     resolution: {integrity: sha512-jBKY++JDbyiAbC4Bi7iC+lybdWIY7WcvkP1G7KFEvswjYVIBX135t4hmBLpXew/80BKDHibF74CEn6qfxLiApA==}
     engines: {node: ^22.22.3 || ^24.15.0 || >=26.0.0, npm: ^6.11.0 || ^7.5.6 || >=8.0.0, yarn: '>= 1.13.0'}
 
-  '@cpdevtools/git-flow-cli@1.5.0':
-    resolution: {integrity: sha512-dEyxZgITPOcIJJzYsYsemZTBoYDsgj0audStXJgf+RBo+2wY1JCwtvYgFF0q/+UlzdIvXCn/U94/RYsTDtIF9g==, tarball: https://npm.pkg.github.com/download/@cpdevtools/git-flow-cli/1.5.0/a4ebbbfb58512261516de2929d7268212562955e}
+  '@cpdevtools/git-flow-cli@1.5.1':
+    resolution: {integrity: sha512-5dh9PiIva6nRvvk03ZVKg8gheGO4utvEuAej2I5OqDMtpa/nRncsrxbS/OuiXynSlemDdOia4aF/6qdCHDRIfQ==, tarball: https://npm.pkg.github.com/download/@cpdevtools/git-flow-cli/1.5.1/b105a02492e329626db843cfa0b5d3143442ef29}
     engines: {node: '>=24'}
     hasBin: true
 
-  '@cpdevtools/git-flow@1.5.0':
-    resolution: {integrity: sha512-cC0GxDKB4hP6s4c8uEo4HtV48bE7kcu+VZ3Lpix8uvkMkrf1jNMSa2VtOjyYsaDnNIn4grSq+lQdo7dii0OubQ==, tarball: https://npm.pkg.github.com/download/@cpdevtools/git-flow/1.5.0/b58c2badb5e5ca1942a9dede9639c729e0924ba6}
+  '@cpdevtools/git-flow@1.5.1':
+    resolution: {integrity: sha512-9tkfAIW0s0sV/ENz6lcdMGb7y2HbJ04rCeSJsBIO9/v7CF6cjsQe7QveU17R2JGVtTpjkmxFMCz4WWKa2r8DMg==, tarball: https://npm.pkg.github.com/download/@cpdevtools/git-flow/1.5.1/285e0ef6301d8e9c1e5e168c387a561ee38e1afb}
     engines: {node: '>=24'}
 
   '@cpdevtools/ts-dev-utilities-cli@1.2.2':
@@ -1870,9 +1870,9 @@ snapshots:
     transitivePeerDependencies:
       - chokidar
 
-  '@cpdevtools/git-flow-cli@1.5.0(supports-color@8.1.1)':
+  '@cpdevtools/git-flow-cli@1.5.1(supports-color@8.1.1)':
     dependencies:
-      '@cpdevtools/git-flow': 1.5.0
+      '@cpdevtools/git-flow': 1.5.1
       '@oclif/core': 4.14.0
       '@oclif/plugin-autocomplete': 3.3.0(supports-color@8.1.1)
       '@oclif/plugin-help': 6.3.0
@@ -1884,7 +1884,7 @@ snapshots:
       - chokidar
       - supports-color
 
-  '@cpdevtools/git-flow@1.5.0':
+  '@cpdevtools/git-flow@1.5.1':
     dependencies:
       '@actions/core': 1.11.1
       '@actions/github': 6.0.1

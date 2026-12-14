@@ -3,8 +3,8 @@
  * them already, an older version is raised to these and a newer one stays.
  */
 export const NPM_DEV_DEPENDENCIES: Record<string, string> = {
-  '@cpdevtools/git-flow': '^1.5.0',
-  '@cpdevtools/git-flow-cli': '^1.5.0',
+  '@cpdevtools/git-flow': '^1.5.1',
+  '@cpdevtools/git-flow-cli': '^1.5.1',
   '@cpdevtools/ts-dev-utilities-cli': '^1.2.2',
   husky: '^9.1.7',
   prettier: '^3.10.2',
