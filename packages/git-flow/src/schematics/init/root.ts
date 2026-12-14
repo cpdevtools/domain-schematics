@@ -1,15 +1,33 @@
-/** The root tooling `init` adds to package.json and pins in .publish/deps.yml. */
+/**
+ * The root tooling `init` adds to package.json and pins in .publish/deps.yml. In a repo that has
+ * them already, an older version is raised to these and a newer one stays.
+ */
 export const NPM_DEV_DEPENDENCIES: Record<string, string> = {
-  '@cpdevtools/git-flow': '^1.3.0',
-  '@cpdevtools/git-flow-cli': '^1.3.0',
+  '@cpdevtools/git-flow': '^1.4.0',
+  '@cpdevtools/git-flow-cli': '^1.4.0',
   '@cpdevtools/ts-dev-utilities-cli': '^1.2.2',
   husky: '^9.1.7',
-  prettier: '^3.8.1',
-  syncpack: '^13.0.0',
-  wireit: '^0.14.13',
+  prettier: '^3.10.2',
+  syncpack: '^15.5.0',
+  wireit: '^0.15.0',
 };
 
-/** The GitHub actions git-flow's actions run, pinned in .publish/deps.yml; setup steps add theirs. */
+/** The JSON schema `.syncpackrc.yml` names, for the syncpack version above. */
+export const SYNCPACK_SCHEMA = `https://unpkg.com/syncpack@${NPM_DEV_DEPENDENCIES.syncpack.replace(/^[\^~]/, '')}/schema.json`;
+
+/**
+ * syncpack 13's commands and what replaced them in 14: `init` moves a repo's scripts and wireit
+ * commands over when its syncpack is 14 or later.
+ */
+export const SYNCPACK_13_COMMANDS: Record<string, string> = {
+  'syncpack list-mismatches': 'syncpack lint',
+  'syncpack fix-mismatches': 'syncpack fix',
+};
+
+/**
+ * The GitHub actions git-flow's actions run, pinned in .publish/deps.yml; setup steps add theirs.
+ * An older ref in an existing deps.yml is raised to these.
+ */
 export const ACTIONS: Record<string, string> = {
   'actions/checkout': 'v7',
   'actions/setup-node': 'v6',
@@ -46,11 +64,11 @@ export const ROOT_SCRIPTS: Record<string, string> = {
 export const ROOT_WIREIT: Record<string, unknown> = {
   check: { dependencies: ['check.syncpack', 'check.deps'] },
   'check.deps': { command: 'devutil dep-versions check .publish/deps.yml' },
-  'check.syncpack': { command: 'syncpack list-mismatches' },
+  'check.syncpack': { command: 'syncpack lint' },
   fix: { dependencies: ['fix.deps', 'fix.syncpack', 'fix.git-remove-tags', 'format'] },
   'fix.deps': { command: 'devutil dep-versions fix .publish/deps.yml', cache: false },
   'fix.git-remove-tags': { command: 'git tag | xargs -r git tag -d', cache: false },
-  'fix.syncpack': { command: 'syncpack fix-mismatches', dependencies: ['fix.deps'] },
+  'fix.syncpack': { command: 'syncpack fix', dependencies: ['fix.deps'] },
   format: { dependencies: ['format.prettier', 'format.projects'] },
   'format.syncpack': { command: 'syncpack format' },
   'format.prettier': {

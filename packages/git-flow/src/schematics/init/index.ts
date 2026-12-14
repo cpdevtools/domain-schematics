@@ -24,7 +24,10 @@ import {
   RELEASE_AGE_EXCLUDE,
   ROOT_SCRIPTS,
   ROOT_WIREIT,
+  SYNCPACK_13_COMMANDS,
+  SYNCPACK_SCHEMA,
 } from './root';
+import { isAtLeast, isOlder, raiseDepsFile, raiseOlder } from './raise';
 
 /** A workflow step, as it goes into the workflow: `{ name, uses, with }` or `{ name, run }`. */
 export type WorkflowStep = Record<string, unknown>;
@@ -91,7 +94,9 @@ const TOOLCHAIN_SCOPE = '@cpdevtools';
  * `.publish/` (versions, registries, pinned dependencies, the dev-link map), the five git-flow
  * workflows, and the repo's npm scopes, prettier, syncpack and husky config. Works in an empty
  * folder. A file that already exists is left as it is; package.json, pnpm-workspace.yaml and
- * .gitignore only gain what they are missing, so running it again changes nothing.
+ * .gitignore only gain what they are missing, so running it again changes nothing. The one
+ * exception is the tooling's versions: an older one in package.json or .publish/deps.yml is raised
+ * (with the scripts syncpack 14 renamed), so running it again also brings a repo's tooling up.
  */
 export function init(options: InitOptions): Rule {
   return chain([
@@ -104,6 +109,7 @@ export function init(options: InitOptions): Rule {
         scope,
       );
       const setupSteps = options.setupSteps ?? [];
+      const actions = { ...ACTIONS, ...stepActions(setupSteps) };
 
       generateFiles(
         tree,
@@ -116,10 +122,16 @@ export function init(options: InitOptions): Rule {
           npmScopes: npmScopes(registries, scope).join('\n'),
           setupSteps: renderSteps(setupSteps),
           npmDeps: Object.entries(NPM_DEV_DEPENDENCIES),
-          actions: Object.entries({ ...ACTIONS, ...stepActions(setupSteps) }),
+          actions: Object.entries(actions),
+          syncpackSchema: SYNCPACK_SCHEMA,
         },
         { skipExisting: true },
       );
+      raiseDepsFile(tree, '.publish/deps.yml', {
+        npm: NPM_DEV_DEPENDENCIES,
+        'github-actions': actions,
+      });
+      raiseSyncpackSchema(tree);
       updateRootPackage(tree, owner, name, scope);
       ensureReleaseAgeExclude(tree);
       ensureLines(tree, '.gitignore', GITIGNORE_LINES);
@@ -239,10 +251,49 @@ function updateRootPackage(tree: Tree, owner: string, repo: string, scope: strin
     pkg.engines ??= { node: '>=24' };
     pkg.packageManager ??= 'pnpm@11.7.0';
     pkg.scripts = addMissing(pkg.scripts, ROOT_SCRIPTS);
-    pkg.devDependencies = addMissing(pkg.devDependencies, NPM_DEV_DEPENDENCIES);
+    pkg.devDependencies = addMissing(
+      raiseOlder(pkg.devDependencies, NPM_DEV_DEPENDENCIES),
+      NPM_DEV_DEPENDENCIES,
+    );
     pkg.wireit = addMissing(pkg.wireit, ROOT_WIREIT);
+    const syncpack = (pkg.devDependencies as Record<string, string>).syncpack;
+    if (isAtLeast(syncpack, '14.0.0')) {
+      pkg.scripts = renameSyncpackCommands(pkg.scripts);
+      pkg.wireit = renameSyncpackCommands(pkg.wireit);
+    }
   });
   sortPackageKeys(tree);
+}
+
+/**
+ * Scripts or wireit configs with syncpack 13's commands swapped for 14's, where the whole command
+ * is one of them. A command that only mentions one is the repo's own, and stays.
+ */
+function renameSyncpackCommands(entries: unknown): Record<string, unknown> {
+  const renamed = (command: unknown) =>
+    typeof command === 'string' ? (SYNCPACK_13_COMMANDS[command] ?? command) : command;
+  return Object.fromEntries(
+    Object.entries((entries ?? {}) as Record<string, unknown>).map(([key, value]) => {
+      if (typeof value === 'string') return [key, renamed(value)];
+      if (value && typeof value === 'object' && 'command' in value) {
+        return [key, { ...value, command: renamed(value.command) }];
+      }
+      return [key, value];
+    }),
+  );
+}
+
+/** An existing `.syncpackrc.yml` that names an older syncpack's schema names this one's. */
+function raiseSyncpackSchema(tree: Tree): void {
+  const path = '.syncpackrc.yml';
+  if (!tree.exists(path)) return;
+  const text = tree.readText(path);
+  const raised = text.replace(
+    /https:\/\/unpkg\.com\/syncpack@([^/\s]+)\/(?:dist\/)?schema\.json/g,
+    (url, version: string) =>
+      isOlder(version, NPM_DEV_DEPENDENCIES.syncpack) ? SYNCPACK_SCHEMA : url,
+  );
+  if (raised !== text) tree.overwrite(path, raised);
 }
 
 /**
