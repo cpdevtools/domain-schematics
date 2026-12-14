@@ -24,7 +24,7 @@ describe('init', () => {
     });
     expect(pkg.scripts.gitflow).toBe('gitflow');
     expect(pkg.scripts.build).toBe('pnpm run --recursive --if-present build');
-    expect(pkg.devDependencies['@cpdevtools/git-flow-cli']).toBe('^1.5.0');
+    expect(pkg.devDependencies['@cpdevtools/git-flow-cli']).toBe('^1.5.1');
     expect(Object.keys(pkg).slice(0, 3)).toEqual(['name', 'version', 'private']);
 
     expect(parse(tree.readText('.publish/versions.yml'))).toEqual({
@@ -269,8 +269,8 @@ describe('init', () => {
 
     const pkg = readJsonFile(tree, 'package.json');
     expect(pkg.devDependencies).toMatchObject({
-      '@cpdevtools/git-flow': '^1.5.0',
-      '@cpdevtools/git-flow-cli': '^1.5.0',
+      '@cpdevtools/git-flow': '^1.5.1',
+      '@cpdevtools/git-flow-cli': '^1.5.1',
       husky: '^10.0.0',
       prettier: 'catalog:',
       syncpack: '^15.5.0',
@@ -289,7 +289,7 @@ describe('init', () => {
       [
         '# Pinned',
         'npm:',
-        "  '@cpdevtools/git-flow': '^1.5.0'",
+        "  '@cpdevtools/git-flow': '^1.5.1'",
         "  husky: '^10.0.0'",
         "  syncpack: '^15.5.0' # the rc schema follows",
         "  typescript: '~5.8.0'",
