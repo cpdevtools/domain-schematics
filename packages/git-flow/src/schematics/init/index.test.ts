@@ -20,11 +20,11 @@ describe('init', () => {
       private: true,
       author: 'Acme',
       repository: 'https://github.com/Acme/orders',
-      packageManager: 'pnpm@11.7.0',
+      packageManager: 'pnpm@12.29.0',
     });
     expect(pkg.scripts.gitflow).toBe('gitflow');
     expect(pkg.scripts.build).toBe('pnpm run --recursive --if-present build');
-    expect(pkg.devDependencies['@cpdevtools/git-flow-cli']).toBe('^1.4.0');
+    expect(pkg.devDependencies['@cpdevtools/git-flow-cli']).toBe('^1.5.0');
     expect(Object.keys(pkg).slice(0, 3)).toEqual(['name', 'version', 'private']);
 
     expect(parse(tree.readText('.publish/versions.yml'))).toEqual({
@@ -269,8 +269,8 @@ describe('init', () => {
 
     const pkg = readJsonFile(tree, 'package.json');
     expect(pkg.devDependencies).toMatchObject({
-      '@cpdevtools/git-flow': '^1.4.0',
-      '@cpdevtools/git-flow-cli': '^1.4.0',
+      '@cpdevtools/git-flow': '^1.5.0',
+      '@cpdevtools/git-flow-cli': '^1.5.0',
       husky: '^10.0.0',
       prettier: 'catalog:',
       syncpack: '^15.5.0',
@@ -289,7 +289,7 @@ describe('init', () => {
       [
         '# Pinned',
         'npm:',
-        "  '@cpdevtools/git-flow': '^1.4.0'",
+        "  '@cpdevtools/git-flow': '^1.5.0'",
         "  husky: '^10.0.0'",
         "  syncpack: '^15.5.0' # the rc schema follows",
         "  typescript: '~5.8.0'",
@@ -303,6 +303,23 @@ describe('init', () => {
     expect(tree.readText('.syncpackrc.yml')).toBe(
       '# yaml-language-server: $schema=https://unpkg.com/syncpack@15.5.0/schema.json\n\nsortAz: []\n',
     );
+  });
+
+  it.each([
+    ['pnpm@11.7.0', 'pnpm@12.29.0'],
+    ['pnpm@13.0.0', 'pnpm@13.0.0'],
+    ['pnpm@11.7.0+sha512.abc', 'pnpm@11.7.0+sha512.abc'],
+    ['yarn@1.22.22', 'yarn@1.22.22'],
+  ])('Init_PackageManager%s_Becomes%s', async (current, expected) => {
+    const before = workspace({
+      name: '@acme/orders',
+      repository: 'https://github.com/acme/orders',
+      packageManager: current,
+    });
+
+    const tree = await runSchematic('init', {}, before);
+
+    expect(readJsonFile(tree, 'package.json').packageManager).toBe(expected);
   });
 
   it('Init_SyncpackKeptAt13_KeepsItsCommands', async () => {

@@ -20,6 +20,7 @@ import {
   ACTIONS,
   GITIGNORE_LINES,
   NPM_DEV_DEPENDENCIES,
+  PACKAGE_MANAGER,
   PRETTIERIGNORE_LINES,
   RELEASE_AGE_EXCLUDE,
   ROOT_SCRIPTS,
@@ -249,7 +250,7 @@ function updateRootPackage(tree: Tree, owner: string, repo: string, scope: strin
     pkg.repository ??= `https://github.com/${owner}/${repo}`;
     pkg.homepage ??= `https://github.com/${owner}/${repo}`;
     pkg.engines ??= { node: '>=24' };
-    pkg.packageManager ??= 'pnpm@11.7.0';
+    pkg.packageManager = raisePackageManager(pkg.packageManager);
     pkg.scripts = addMissing(pkg.scripts, ROOT_SCRIPTS);
     pkg.devDependencies = addMissing(
       raiseOlder(pkg.devDependencies, NPM_DEV_DEPENDENCIES),
@@ -263,6 +264,17 @@ function updateRootPackage(tree: Tree, owner: string, repo: string, scope: strin
     }
   });
   sortPackageKeys(tree);
+}
+
+/**
+ * The `packageManager` to write: {@link PACKAGE_MANAGER} when there is none or an older pnpm, the
+ * existing value otherwise (a newer pnpm, one pinned with a hash, another package manager).
+ */
+function raisePackageManager(current: unknown): unknown {
+  if (current === undefined) return PACKAGE_MANAGER;
+  const [name, version] = typeof current === 'string' ? current.split('@') : [];
+  const [, wanted] = PACKAGE_MANAGER.split('@');
+  return name === 'pnpm' && isOlder(version, wanted) ? PACKAGE_MANAGER : current;
 }
 
 /**
