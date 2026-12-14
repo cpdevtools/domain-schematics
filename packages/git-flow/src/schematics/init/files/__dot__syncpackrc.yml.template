@@ -1,4 +1,4 @@
-# yaml-language-server: $schema=https://unpkg.com/syncpack@13.0.0/dist/schema.json
+# yaml-language-server: $schema=<%= syncpackSchema %>
 
 versionGroups:
   - label: Use workspace protocol for packages in this workspace

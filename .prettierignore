@@ -3,3 +3,4 @@ dist/
 coverage/
 .wireit/
 packages/
+pnpm-lock.yaml

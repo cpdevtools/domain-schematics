@@ -26,6 +26,20 @@ at the workspace root; `git-flow-schematics <schematic> --help` prints its argum
 it is; `package.json`, `pnpm-workspace.yaml`, `.gitignore` and `.prettierignore` only gain what
 they are missing, so running it again changes nothing. It works in an empty folder.
 
+The tooling's versions are the exception: running `init` again also brings a repo's tooling up.
+
+- **Versions.** A tooling devDependency in `package.json`, or an entry of an existing
+  `.publish/deps.yml` (`npm` and `github-actions`), that names an older version than `init`'s is
+  raised to it. A newer one stays, and so does anything that isn't a plain version (`workspace:*`,
+  `catalog:`, a range, a commit SHA). `deps.yml` gains no entries: what it doesn't list isn't
+  pinned.
+- **syncpack 14's commands.** With syncpack 14 or later, a script or wireit command that is exactly
+  `syncpack list-mismatches` or `syncpack fix-mismatches` becomes `syncpack lint` or `syncpack fix`.
+- **The schema.** `.syncpackrc.yml`'s schema URL moves to the new syncpack's.
+
+Then run `pnpm fix` (or `devutil dep-versions fix .publish/deps.yml`) and `pnpm install`, so the
+projects' own `package.json` files and the lockfile follow.
+
 | File                                                                               | What                                                                                                                                                                                                                                        |
 | ---------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `package.json`                                                                     | `0.0.0-MAIN`, name, metadata and `packageManager`; root scripts (`build`, `test`, `format`, `fix`, `check`, `clean`, `reset`, `gitflow`) and their tooling (git-flow, devutil, husky, prettier, syncpack, wireit); keys in syncpack's order |
