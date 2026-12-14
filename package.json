@@ -19,23 +19,24 @@
     "typecheck": "devutil run typecheck"
   },
   "devDependencies": {
-    "@cpdevtools/git-flow": "^1.3.0",
-    "@cpdevtools/git-flow-cli": "^1.3.0",
+    "@cpdevtools/git-flow": "^1.4.0",
+    "@cpdevtools/git-flow-cli": "^1.4.0",
     "@cpdevtools/ts-dev-utilities-cli": "^1.2.2",
     "@eslint/js": "^9.18.0",
     "@types/node": "^24.0.0",
     "eslint": "^9.18.0",
     "husky": "^9.1.7",
-    "prettier": "^3.8.1",
-    "syncpack": "^13.0.0",
+    "prettier": "^3.10.2",
+    "syncpack": "^15.5.0",
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.69.0",
-    "wireit": "^0.14.13"
+    "wireit": "^0.15.0"
   },
   "keywords": [],
   "author": "CPDevTools",
   "license": "MIT",
   "repository": "cpdevtools/domain-schematics.git",
+  "homepage": "https://github.com/cpdevtools/domain-schematics",
   "engines": {
     "node": ">=24"
   },
@@ -55,7 +56,7 @@
       "command": "git tag | xargs -r git tag -d"
     },
     "fix.syncpack": {
-      "command": "syncpack fix-mismatches",
+      "command": "syncpack fix",
       "dependencies": [
         "fix.deps"
       ]
@@ -88,7 +89,7 @@
       "command": "devutil dep-versions check .publish/deps.yml"
     },
     "check.syncpack": {
-      "command": "syncpack list-mismatches"
+      "command": "syncpack lint"
     },
     "clean": {
       "dependencies": [

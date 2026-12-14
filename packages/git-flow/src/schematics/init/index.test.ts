@@ -24,7 +24,7 @@ describe('init', () => {
     });
     expect(pkg.scripts.gitflow).toBe('gitflow');
     expect(pkg.scripts.build).toBe('pnpm run --recursive --if-present build');
-    expect(pkg.devDependencies['@cpdevtools/git-flow-cli']).toBe('^1.3.0');
+    expect(pkg.devDependencies['@cpdevtools/git-flow-cli']).toBe('^1.4.0');
     expect(Object.keys(pkg).slice(0, 3)).toEqual(['name', 'version', 'private']);
 
     expect(parse(tree.readText('.publish/versions.yml'))).toEqual({
@@ -41,7 +41,7 @@ describe('init', () => {
       },
     });
     const deps = parse(tree.readText('.publish/deps.yml'));
-    expect(deps.npm.wireit).toBe('^0.14.13');
+    expect(deps.npm.wireit).toBe('^0.15.0');
     expect(deps['github-actions']['actions/checkout']).toBe('v7');
 
     for (const workflow of WORKFLOWS) {
@@ -72,7 +72,9 @@ describe('init', () => {
     );
     // Project scripts run git from their own folder; in a linked worktree that needs the root named.
     const hook = tree.readText('.husky/pre-commit');
-    expect(hook).toContain('GIT_WORK_TREE="$(git rev-parse --show-toplevel)"\nexport GIT_WORK_TREE');
+    expect(hook).toContain(
+      'GIT_WORK_TREE="$(git rev-parse --show-toplevel)"\nexport GIT_WORK_TREE',
+    );
     expect(hook.indexOf('export GIT_WORK_TREE')).toBeLessThan(hook.indexOf('pnpm run -r'));
     expect(tree.exists('.prettierrc')).toBe(true);
     expect(tree.readText('.prettierignore')).toContain('pnpm-lock.yaml\n');
@@ -222,5 +224,99 @@ describe('init', () => {
     const files = once.files.map((path) => [path, once.readText(path)]);
     const twice = await runSchematic('init', {}, once);
     expect(twice.files.map((path) => [path, twice.readText(path)])).toEqual(files);
+  });
+
+  it('Init_OlderTooling_RaisesItAndKeepsNewerOrOwnSpecifiers', async () => {
+    const before = workspace({
+      name: '@acme/orders',
+      repository: 'https://github.com/acme/orders',
+      scripts: { lint: 'syncpack list-mismatches --types dev' },
+      devDependencies: {
+        '@cpdevtools/git-flow': '^1.1.2',
+        '@cpdevtools/git-flow-cli': '1.3.0',
+        husky: '^10.0.0',
+        prettier: 'catalog:',
+        syncpack: '^13.0.0',
+        typescript: '~5.8.0',
+      },
+      wireit: {
+        'check.syncpack': { command: 'syncpack list-mismatches' },
+        'fix.syncpack': { command: 'syncpack fix-mismatches', dependencies: ['fix.deps'] },
+      },
+    });
+    before.create(
+      '.publish/deps.yml',
+      [
+        '# Pinned',
+        'npm:',
+        "  '@cpdevtools/git-flow': '^1.1.2'",
+        "  husky: '^10.0.0'",
+        "  syncpack: '^13.0.0' # the rc schema follows",
+        "  typescript: '~5.8.0'",
+        '',
+        'github-actions:',
+        '  actions/checkout: v6',
+        '  actions/setup-node: 0123456789abcdef0123456789abcdef01234567',
+        '',
+      ].join('\n'),
+    );
+    before.create(
+      '.syncpackrc.yml',
+      '# yaml-language-server: $schema=https://unpkg.com/syncpack@13.0.0/dist/schema.json\n\nsortAz: []\n',
+    );
+
+    const tree = await runSchematic('init', {}, before);
+
+    const pkg = readJsonFile(tree, 'package.json');
+    expect(pkg.devDependencies).toMatchObject({
+      '@cpdevtools/git-flow': '^1.4.0',
+      '@cpdevtools/git-flow-cli': '^1.4.0',
+      husky: '^10.0.0',
+      prettier: 'catalog:',
+      syncpack: '^15.5.0',
+      typescript: '~5.8.0',
+      wireit: '^0.15.0',
+    });
+    expect(pkg.wireit['check.syncpack']).toEqual({ command: 'syncpack lint' });
+    expect(pkg.wireit['fix.syncpack']).toEqual({
+      command: 'syncpack fix',
+      dependencies: ['fix.deps'],
+    });
+    // Not the whole command: the repo's own.
+    expect(pkg.scripts.lint).toBe('syncpack list-mismatches --types dev');
+
+    expect(tree.readText('.publish/deps.yml')).toBe(
+      [
+        '# Pinned',
+        'npm:',
+        "  '@cpdevtools/git-flow': '^1.4.0'",
+        "  husky: '^10.0.0'",
+        "  syncpack: '^15.5.0' # the rc schema follows",
+        "  typescript: '~5.8.0'",
+        '',
+        'github-actions:',
+        '  actions/checkout: v7',
+        '  actions/setup-node: 0123456789abcdef0123456789abcdef01234567',
+        '',
+      ].join('\n'),
+    );
+    expect(tree.readText('.syncpackrc.yml')).toBe(
+      '# yaml-language-server: $schema=https://unpkg.com/syncpack@15.5.0/schema.json\n\nsortAz: []\n',
+    );
+  });
+
+  it('Init_SyncpackKeptAt13_KeepsItsCommands', async () => {
+    const before = workspace({
+      name: '@acme/orders',
+      repository: 'https://github.com/acme/orders',
+      devDependencies: { syncpack: 'github:acme/syncpack#v13' },
+      wireit: { 'check.syncpack': { command: 'syncpack list-mismatches' } },
+    });
+
+    const tree = await runSchematic('init', {}, before);
+
+    const pkg = readJsonFile(tree, 'package.json');
+    expect(pkg.devDependencies.syncpack).toBe('github:acme/syncpack#v13');
+    expect(pkg.wireit['check.syncpack']).toEqual({ command: 'syncpack list-mismatches' });
   });
 });

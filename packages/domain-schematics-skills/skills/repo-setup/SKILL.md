@@ -32,9 +32,12 @@ In a repository that exists, `init` runs the same way: it takes the owner and na
 
 ## What to know
 
-- **`init` only adds.** A file that already exists is left as it is. `package.json`,
-  `pnpm-workspace.yaml`, `.gitignore` and `.prettierignore` gain what they are missing. Running it
-  again changes nothing, so it is safe on a repository that is partly set up.
+- **`init` only adds, except the tooling's versions.** A file that already exists is left as it
+  is. `package.json`, `pnpm-workspace.yaml`, `.gitignore` and `.prettierignore` gain what they are
+  missing, so it is safe on a repository that is partly set up. The one change it makes: an older
+  tooling version in `package.json` or `.publish/deps.yml` is raised to `init`'s (with syncpack
+  13's `list-mismatches`/`fix-mismatches` renamed to `lint`/`fix`). To bring a repository's tooling
+  up, run `init` again, then `pnpm fix` and `pnpm install`.
 - **A script it finds stays.** If the repository needs its own `build` or `prepare`, write it
   before running `init`.
 - **Registries follow the workspace.** `github-nuget` in a .NET workspace (a `dotnetDomains` block),
