@@ -28,8 +28,9 @@ The tooling's versions are the exception: running `init` again also brings a rep
 
 - **Versions.** A tooling devDependency in `package.json`, or an entry of an existing
   `.publish/deps.yml` (`npm` and `github-actions`), that names an older version than `init`'s is
-  raised to it. A newer one stays, and so does anything that isn't a plain version (`workspace:*`,
-  `catalog:`, a range, a commit SHA). `deps.yml` gains no entries: what it doesn't list isn't
+  raised to it, and so is an older pnpm in `packageManager`. A newer one stays, and so does
+  anything that isn't a plain version (`workspace:*`, `catalog:`, a range, a commit SHA, a
+  `packageManager` pinned with a hash). `deps.yml` gains no entries: what it doesn't list isn't
   pinned.
 - **syncpack 14's commands.** With syncpack 14 or later, a script or wireit command that is exactly
   `syncpack list-mismatches` or `syncpack fix-mismatches` becomes `syncpack lint` or `syncpack fix`.

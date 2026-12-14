@@ -3,14 +3,17 @@
  * them already, an older version is raised to these and a newer one stays.
  */
 export const NPM_DEV_DEPENDENCIES: Record<string, string> = {
-  '@cpdevtools/git-flow': '^1.4.0',
-  '@cpdevtools/git-flow-cli': '^1.4.0',
+  '@cpdevtools/git-flow': '^1.5.0',
+  '@cpdevtools/git-flow-cli': '^1.5.0',
   '@cpdevtools/ts-dev-utilities-cli': '^1.2.2',
   husky: '^9.1.7',
   prettier: '^3.10.2',
   syncpack: '^15.5.0',
   wireit: '^0.15.0',
 };
+
+/** The root package.json's `packageManager`. An older pnpm there is raised to it. */
+export const PACKAGE_MANAGER = 'pnpm@12.29.0';
 
 /** The JSON schema `.syncpackrc.yml` names, for the syncpack version above. */
 export const SYNCPACK_SCHEMA = `https://unpkg.com/syncpack@${NPM_DEV_DEPENDENCIES.syncpack.replace(/^[\^~]/, '')}/schema.json`;
@@ -30,7 +33,7 @@ export const SYNCPACK_13_COMMANDS: Record<string, string> = {
  */
 export const ACTIONS: Record<string, string> = {
   'actions/checkout': 'v7',
-  'actions/setup-node': 'v6',
+  'actions/setup-node': 'v7',
   'pnpm/action-setup': 'v6',
 };
 
